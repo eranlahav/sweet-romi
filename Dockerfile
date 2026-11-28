@@ -29,11 +29,12 @@ COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.ya
 COPY --from=builder /app/packages/shared/package.json packages/shared/
 COPY --from=builder /app/apps/server/package.json apps/server/
 COPY --from=builder /app/packages/shared packages/shared
-COPY --from=builder /app/apps/server/dist apps/server/dist
+COPY --from=builder /app/apps/server/src apps/server/src
+COPY --from=builder /app/apps/server/tsconfig.json apps/server/tsconfig.json
 COPY --from=builder /app/apps/web/dist apps/web/dist
 COPY --from=builder /app/node_modules node_modules
 COPY --from=builder /app/apps/server/node_modules apps/server/node_modules
 COPY --from=builder /app/packages/shared/node_modules packages/shared/node_modules
 
 EXPOSE 8080
-CMD ["node", "apps/server/dist/index.js"]
+CMD ["./apps/server/node_modules/.bin/tsx", "apps/server/src/index.ts"]
