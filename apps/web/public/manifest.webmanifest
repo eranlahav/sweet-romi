@@ -1,0 +1,11 @@
+{
+  "name": "הסטודיו לקונדיטוריה של רומי",
+  "short_name": "הסטודיו של רומי",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF6F0",
+  "theme_color": "#C95D78"
+}

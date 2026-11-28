@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Only household images (no raw audio persisted by default)
+    match /households/{householdId}/media/{fileName} {
+      allow read: if request.auth != null
+        && request.auth.token.householdId == householdId;
+      allow write: if request.auth != null
+        && request.auth.token.householdId == householdId
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if request.auth != null
+        && request.auth.token.householdId == householdId
+        && request.auth.token.parentModeUntil is int
+        && request.auth.token.parentModeUntil > request.time.toMillis();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
