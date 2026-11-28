@@ -494,7 +494,12 @@ export function App() {
         />
       )}
 
-      {screen === "journey" && <WeeklyJourneyScreen />}
+      {screen === "journey" && (
+        <WeeklyJourneyScreen
+          activeVersion={activeVersion}
+          onStartCooking={() => navigate("cooking")}
+        />
+      )}
 
       {screen === "recipes" && (
         <RecipeBookScreen
