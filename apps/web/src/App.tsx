@@ -154,10 +154,14 @@ export function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const playerRef = useRef<Pcm24kPlayer | null>(null);
   const liveReadyRef = useRef<boolean>(false);
+  const isSpeakingRef = useRef<boolean>(false);
   const usedV2KeysRef = useRef<Set<string>>(new Set());
 
   if (!playerRef.current && typeof window !== "undefined") {
-    playerRef.current = new Pcm24kPlayer((speaking) => setIsSpeaking(speaking));
+    playerRef.current = new Pcm24kPlayer((speaking) => {
+      isSpeakingRef.current = speaking;
+      setIsSpeaking(speaking);
+    });
   }
   const caps = useMemo(() => detectDeviceCapabilities(), []);
 
@@ -179,7 +183,7 @@ export function App() {
 
   const dockState = useDockState({
     voicePaused: isVoicePausedForStep,
-    isActuallyCapturing: micActive,
+    isActuallyCapturing: micActive && !isSpeaking,
     isPlaying: isSpeaking,
   });
 
@@ -246,9 +250,13 @@ export function App() {
   function stopMic() {
     micRef.current?.stop();
     micRef.current = null;
+    playerRef.current?.clear();
+    isSpeakingRef.current = false;
+    liveReadyRef.current = false;
     setMicActive(false);
+    setIsSpeaking(false);
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: "live_audio_end" }));
+      wsRef.current.send(JSON.stringify({ type: "live_stop" }));
     }
   }
 
@@ -284,6 +292,8 @@ export function App() {
         startMicWithAec(
           (level) => setRms(level),
           (base64Pcm16k) => {
+            // Half-duplex echo guard: do not stream mic audio while Chef Emily is speaking
+            if (isSpeakingRef.current) return;
             if (
               liveReadyRef.current &&
               wsRef.current &&
@@ -311,7 +321,7 @@ export function App() {
   }
 
   async function toggleMic() {
-    if (micActive) {
+    if (micActive || isSpeaking) {
       stopMic();
       return;
     }
@@ -332,6 +342,12 @@ export function App() {
     };
     ws.onclose = () => {
       liveReadyRef.current = false;
+      micRef.current?.stop();
+      micRef.current = null;
+      playerRef.current?.clear();
+      isSpeakingRef.current = false;
+      setMicActive(false);
+      setIsSpeaking(false);
       setWsStatus("disconnected");
       setWsLog((prev) => ["חיבור WebSocket נסגר.", ...prev]);
     };
@@ -362,7 +378,7 @@ export function App() {
       } else if (data.type === "live_interrupted") {
         playerRef.current?.clear();
       } else if (data.type === "live_error" && data.messageHe) {
-        liveReadyRef.current = false;
+        stopMic();
         showToast(data.messageHe);
         setWsLog((prev) => [data.messageHe!, ...prev]);
       } else if (data.type === "live_blocked_safety" && data.messageHe) {
@@ -556,9 +572,7 @@ export function App() {
 
   const dockProps = {
     state: dockState,
-    mode: screen === "cooking" ? ("tap" as const) : ("push-to-talk" as const),
-    onPressStart: () => void startMic(),
-    onPressEnd: stopMic,
+    mode: "tap" as const,
     onTap: () => void toggleMic(),
     rms,
   };
