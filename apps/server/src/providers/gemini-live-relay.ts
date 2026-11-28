@@ -119,11 +119,7 @@ export class GeminiLiveRelaySession {
           },
         },
         callbacks: {
-          onopen: () => {
-            if (!this.closed) {
-              this.callbacks.onReady(this.modelId);
-            }
-          },
+          onopen: () => {},
           onmessage: (msg) => {
             if (this.closed) return;
             const content = msg.serverContent;
@@ -172,6 +168,9 @@ export class GeminiLiveRelaySession {
           },
         },
       });
+      if (!this.closed && this.session) {
+        this.callbacks.onReady(this.modelId);
+      }
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
       const friendly = formatFriendlyErrorHe(raw);
