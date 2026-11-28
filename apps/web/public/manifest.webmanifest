@@ -6,6 +6,6 @@
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FAF6F0",
-  "theme_color": "#C95D78"
+  "background_color": "#FBEEF3",
+  "theme_color": "#A8325A"
 }
