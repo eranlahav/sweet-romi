@@ -1,6 +1,11 @@
+import "dotenv/config";
+import { existsSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
+import fastifyStatic from "@fastify/static";
 import { z } from "zod";
 import {
   CATALOG_SKILLS,
@@ -19,13 +24,20 @@ import {
   SEED_WEEKLY_PROJECT,
 } from "@sweet-romi/shared";
 import { MockAIProvider } from "./providers/ai-provider.js";
+import {
+  DEFAULT_GEMINI_LIVE_MODEL,
+  GeminiLiveRelaySession,
+} from "./providers/gemini-live-relay.js";
 import { createParentPinSecret, verifyParentPin } from "./auth/pin-guard.js";
 import { checkVoiceUsageLimit } from "./billing/usage-guard.js";
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
 await app.register(websocket);
 
+const geminiApiKey = process.env.GEMINI_API_KEY?.trim() || "";
+const hasGeminiLive = geminiApiKey.length > 0;
 const aiProvider = new MockAIProvider();
 
 // Local dev-only in-memory state (replaced by Firestore Admin SDK in Sprint 1)
@@ -41,9 +53,10 @@ const usageState = {
 
 app.get("/health", async () => ({
   status: "ok",
-  provider: aiProvider.id,
-  modelId: aiProvider.modelId,
-  region: aiProvider.region,
+  provider: hasGeminiLive ? "gemini-live" : aiProvider.id,
+  modelId: hasGeminiLive ? DEFAULT_GEMINI_LIVE_MODEL : aiProvider.modelId,
+  region: process.env.LIVE_REGION ?? aiProvider.region,
+  geminiLiveConfigured: hasGeminiLive,
   timestamp: new Date().toISOString(),
 }));
 
@@ -117,65 +130,185 @@ app.post("/api/tools/feedback", async (req, reply) => {
   return { deduplicated: false, entries };
 });
 
-// Stage 0 WebSocket Voice Relay (supports TTFA, GoAway/Resumption simulation, & hazard voice pause)
+// WebSocket Voice Relay: real Gemini Live API when GEMINI_API_KEY is set, with P0 safety enforcement
 app.get("/ws/voice", { websocket: true }, (socket) => {
   const sessionId = `sess-${Date.now()}`;
-  socket.send(
-    JSON.stringify({
-      type: "connected",
-      sessionId,
-      provider: aiProvider.id,
-      modelId: aiProvider.modelId,
-      usage: checkVoiceUsageLimit(usageState),
-    }),
-  );
+  let liveSession: GeminiLiveRelaySession | null = null;
+
+  const closeLive = () => {
+    liveSession?.close();
+    liveSession = null;
+  };
+
+  const sendJson = (payload: Record<string, unknown>) => {
+    if (socket.readyState === 1) {
+      socket.send(JSON.stringify(payload));
+    }
+  };
+
+  sendJson({
+    type: "connected",
+    sessionId,
+    provider: hasGeminiLive ? "gemini-live" : aiProvider.id,
+    modelId: hasGeminiLive ? DEFAULT_GEMINI_LIVE_MODEL : aiProvider.modelId,
+    usage: checkVoiceUsageLimit(usageState),
+  });
+
+  socket.on("close", () => {
+    closeLive();
+  });
 
   socket.on("message", async (raw: Buffer) => {
     try {
       const msg = JSON.parse(raw.toString("utf-8")) as {
         type: string;
         utteranceText?: string;
+        text?: string;
+        data?: string;
         stepIndex?: number;
+        stepTitle?: string;
+        stepInstruction?: string;
+        recipeTitle?: string;
+        yieldCount?: number;
         adultConfirmed?: boolean;
+        isHazardousStep?: boolean;
         resumptionHandle?: string;
       };
 
-      if (msg.type === "simulate_go_away") {
-        socket.send(
-          JSON.stringify({
-            type: "go_away",
-            timeLeftSec: 30,
-            resumptionHandle: `handle-${sessionId}-${Date.now()}`,
-            messageHe: "התקבלה התראת GoAway — מתבצע חיבור מחדש שקוף עם Session Resumption.",
-          }),
+      // P0 safety check: NEVER allow live voice on hazardous/adultRequired steps (HANDOFF §8.2)
+      const step =
+        typeof msg.stepIndex === "number"
+          ? SEED_DONUT_VERSION_V1.steps[msg.stepIndex]
+          : undefined;
+      const stepIsHazardous =
+        Boolean(msg.isHazardousStep) ||
+        Boolean(step?.adultRequired) ||
+        Boolean(
+          step &&
+            step.hazardType !== "none" &&
+            SEED_USER_PROFILE.safetyConfig.requireAdultForHazardTypes.includes(
+              step.hazardType,
+            ),
         );
+
+      if (msg.type === "live_stop") {
+        closeLive();
+        return;
+      }
+
+      if (msg.type === "live_start") {
+        if (stepIsHazardous) {
+          closeLive();
+          sendJson({
+            type: "live_blocked_safety",
+            messageHe: "ההדרכה הקולית מושהית לבטיחות בשלב הזה. עובדים יחד עם הורה.",
+          });
+          return;
+        }
+
+        const usageCheck = checkVoiceUsageLimit(usageState);
+        if (!usageCheck.allowNewSession) {
+          sendJson({
+            type: "usage_limit_handoff",
+            replyTextHe: usageCheck.gracefulHandoffMessageHe,
+          });
+          return;
+        }
+
+        if (!hasGeminiLive) {
+          sendJson({
+            type: "live_ready",
+            modelId: aiProvider.modelId,
+            mode: "mock",
+          });
+          return;
+        }
+
+        closeLive();
+        const relay = new GeminiLiveRelaySession(geminiApiKey, {
+          onReady: (modelId) => sendJson({ type: "live_ready", modelId, mode: "gemini-live" }),
+          onAudioChunk: (data, mimeType) =>
+            sendJson({ type: "live_audio_out", data, mimeType }),
+          onInputTranscript: (text) => sendJson({ type: "live_transcript_in", text }),
+          onOutputTranscript: (text) => sendJson({ type: "live_transcript_out", text }),
+          onTurnComplete: () => sendJson({ type: "live_turn_complete" }),
+          onInterrupted: () => sendJson({ type: "live_interrupted" }),
+          onError: (code, messageHe) => sendJson({ type: "live_error", code, messageHe }),
+          onClose: () => {
+            if (liveSession === relay) liveSession = null;
+          },
+        });
+        liveSession = relay;
+        await relay.connect({
+          recipeTitle: msg.recipeTitle ?? SEED_DONUT_RECIPE.title,
+          yieldCount: msg.yieldCount ?? SEED_DONUT_VERSION_V1.yieldCount,
+          stepIndex: msg.stepIndex,
+          stepTitle: msg.stepTitle ?? step?.title,
+          stepInstruction: msg.stepInstruction ?? step?.instruction,
+        });
+        return;
+      }
+
+      if (msg.type === "live_audio") {
+        if (stepIsHazardous) {
+          closeLive();
+          return;
+        }
+        if (msg.data && liveSession) {
+          liveSession.sendAudioChunk(msg.data);
+        }
+        return;
+      }
+
+      if (msg.type === "live_audio_end") {
+        liveSession?.sendAudioStreamEnd();
+        return;
+      }
+
+      if (msg.type === "live_text") {
+        if (stepIsHazardous) {
+          closeLive();
+          sendJson({
+            type: "live_blocked_safety",
+            messageHe: "ההדרכה הקולית מושהית לבטיחות בשלב הזה.",
+          });
+          return;
+        }
+        if (msg.text && liveSession) {
+          liveSession.sendText(msg.text);
+        }
+        return;
+      }
+
+      if (msg.type === "simulate_go_away") {
+        sendJson({
+          type: "go_away",
+          timeLeftSec: 30,
+          resumptionHandle: `handle-${sessionId}-${Date.now()}`,
+          messageHe: "התקבלה התראת GoAway — מתבצע חיבור מחדש שקוף עם Session Resumption.",
+        });
         return;
       }
 
       if (msg.type === "resume_session") {
-        socket.send(
-          JSON.stringify({
-            type: "resumed",
-            resumptionHandle: msg.resumptionHandle ?? `handle-${sessionId}`,
-            messageHe: "החיבור חודש בהצלחה ללא אובדן שלב.",
-          }),
-        );
+        sendJson({
+          type: "resumed",
+          resumptionHandle: msg.resumptionHandle ?? `handle-${sessionId}`,
+          messageHe: "החיבור חודש בהצלחה ללא אובדן שלב.",
+        });
         return;
       }
 
       if (msg.type === "voice_turn") {
         const usageCheck = checkVoiceUsageLimit(usageState);
         if (!usageCheck.allowNewSession) {
-          socket.send(
-            JSON.stringify({
-              type: "usage_limit_handoff",
-              replyTextHe: usageCheck.gracefulHandoffMessageHe,
-            }),
-          );
+          sendJson({
+            type: "usage_limit_handoff",
+            replyTextHe: usageCheck.gracefulHandoffMessageHe,
+          });
           return;
         }
 
-        const step = SEED_DONUT_VERSION_V1.steps[msg.stepIndex ?? 0];
         const safety = step
           ? evaluateStepSafety({
               step,
@@ -192,13 +325,29 @@ app.get("/ws/voice", { websocket: true }, (socket) => {
           isHazardousStep: Boolean(safety.requireAdultGate),
         });
 
-        socket.send(JSON.stringify({ type: "voice_reply", ...turn }));
+        sendJson({ type: "voice_reply", ...turn });
       }
     } catch {
-      socket.send(JSON.stringify({ type: "error", message: "Invalid WS message" }));
+      sendJson({ type: "error", message: "Invalid WS message" });
     }
   });
 });
+
+// Serve built PWA static bundle in production / Cloud Run
+const webDistDir =
+  process.env.WEB_DIST_DIR ?? resolve(__dirname, "../../web/dist");
+if (existsSync(webDistDir)) {
+  await app.register(fastifyStatic, {
+    root: webDistDir,
+    prefix: "/",
+  });
+  app.setNotFoundHandler((req, reply) => {
+    if (req.url.startsWith("/api/") || req.url.startsWith("/ws/")) {
+      return reply.status(404).send({ error: "Not found" });
+    }
+    return reply.sendFile("index.html");
+  });
+}
 
 const port = Number(process.env.PORT ?? 8787);
 await app.listen({ port, host: "0.0.0.0" });
