@@ -25,22 +25,22 @@ const STATE_META: Record<
 > = {
   idle: {
     img: noaIdle,
-    sub: "שף נועה",
+    sub: "שף אמילי",
     label: "לחצי ודברי",
     subColor: "#7A5A4E",
     labelColor: "#3B2219",
   },
   listening: {
     img: noaListening,
-    sub: "נועה מקשיבה",
+    sub: "אמילי מקשיבה",
     label: "המיקרופון פעיל",
     subColor: "#7D1F42",
     labelColor: "#7D1F42",
   },
   speaking: {
     img: noaSpeaking,
-    sub: "שף נועה",
-    label: "נועה מדברת",
+    sub: "שף אמילי",
+    label: "אמילי מדברת",
     subColor: "#2F5A33",
     labelColor: "#24402E",
   },
@@ -144,7 +144,7 @@ export function MentorDock({
         className={`mentor-dock-v2 mentor-dock-v2--${state} mentor-dock-v2--${layout} ${className ?? ""}`.trim()}
         data-state={state}
         data-layout={layout}
-        aria-label={`שף נועה: ${meta.label}`}
+        aria-label={`שף אמילי: ${meta.label}`}
         aria-pressed={state === "listening" ? true : undefined}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}

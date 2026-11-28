@@ -263,7 +263,7 @@ export function CookingScreen({
           />
 
           <section className="cooking-tip-card">
-            <span className="cooking-tip-card__title">הטיפ של נועה</span>
+            <span className="cooking-tip-card__title">הטיפ של אמילי</span>
             <p className="cooking-tip-card__text">
               {currentStep.shortExplanation ||
                 "לוקחים נשימה, עובדים בנחת ונהנים מהריח במטבח."}

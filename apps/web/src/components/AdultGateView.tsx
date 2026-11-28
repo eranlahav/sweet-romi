@@ -166,7 +166,7 @@ export function AdultGateView({
           </span>
           <img
             src={noaPausedCalm}
-            alt="שף נועה מחכה"
+            alt="שף אמילי מחכה"
             className="adult-gate-card__art"
           />
         </section>

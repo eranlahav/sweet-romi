@@ -108,7 +108,7 @@ export function KitchenSink() {
           </div>
           <img
             src={noaPiping}
-            alt="שף נועה מזלפת קצפת"
+            alt="שף אמילי מזלפת קצפת"
             width={180}
             height={210}
             style={{ height: 210, width: "auto", objectFit: "contain" }}
@@ -191,7 +191,7 @@ export function KitchenSink() {
             <div style={{ position: "relative", zIndex: 1 }}>
               <Chip variant="white">WebP Chef Noa Cut-outs</Chip>
               <h2 style={{ fontFamily: "var(--font-display)", margin: "10px 0 4px", fontSize: 28, color: "var(--color-berry-ink)" }}>
-                מצבי שף נועה (WebP מקומי)
+                מצבי שף אמילי (WebP מקומי)
               </h2>
             </div>
             <div style={{ display: "flex", gap: 12, justifyContent: "space-between", position: "relative", zIndex: 1 }}>
