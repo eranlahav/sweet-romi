@@ -18,6 +18,7 @@ import {
   teardownVoiceForGate,
   verifyParentPinWithServer,
 } from "./safety/cooking-gate";
+import { createNextDraftVersion } from "./screens/lab-helpers";
 import {
   detectDeviceCapabilities,
   playPreApprovedParentAlert,
@@ -149,6 +150,7 @@ export function App() {
 
   const micRef = useRef<MicSession | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const usedV2KeysRef = useRef<Set<string>>(new Set());
   const caps = useMemo(() => detectDeviceCapabilities(), []);
 
   const activeVersion = useMemo(
@@ -385,18 +387,18 @@ export function App() {
     setParsedFeedback(data.entries ?? []);
   }
 
-  function handleCreateV2() {
-    const v2: RecipeVersion = {
-      ...SEED_DONUT_VERSION_V1,
-      id: `classic-yeast-donuts-v${versions.length + 1}`,
-      versionNumber: versions.length + 1,
-      parentVersionId: activeVersion.id,
-      status: "draft",
-      cookedAt: null,
+  function handleCreateV2(idempotencyKey: string) {
+    const result = createNextDraftVersion({
+      versions,
+      baseVersionId: activeVersion.id,
       changeSummary: v2Notes,
-    };
-    setVersions((prev) => [...prev, v2]);
-    setActiveVersionId(v2.id);
+      idempotencyKey,
+      usedKeys: usedV2KeysRef.current,
+    });
+    if (!result.created) return;
+    setVersions(result.versions);
+    setActiveVersionId(result.created.id);
+    showToast(`גרסה v${result.created.versionNumber} נוצרה! v1 נשמרת נעולה.`);
   }
 
   function handleScale(targetYield: number) {

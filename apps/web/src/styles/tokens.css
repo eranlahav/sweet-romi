@@ -2852,3 +2852,527 @@ body {
     font-size: 20px;
   }
 }
+
+/* ==========================================================================
+   Task 10 — Lab & Tasters' Club (05-lab-tasters.png)
+   ========================================================================== */
+
+.lab-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+
+.lab-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+
+.lab-col-start {
+  width: 440px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.lab-photo-card.glass {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
+
+.lab-photo-media {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  background: radial-gradient(circle at 50% 40%, #FFF6EE 0%, #F9DCE5 70%, #EBD7F7 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.lab-photo-media__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lab-photo-plate {
+  position: absolute;
+  width: 330px;
+  height: 120px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  bottom: 30px;
+  box-shadow: 0 14px 30px rgba(125, 31, 66, 0.15), inset 0 -6px 0 #F3E6EC;
+}
+
+.lab-photo-donut {
+  position: absolute;
+  pointer-events: none;
+}
+
+.lab-photo-donut--pink {
+  bottom: 62px;
+  inset-inline-start: 70px;
+}
+
+.lab-photo-donut--vanilla {
+  bottom: 52px;
+  inset-inline-end: 76px;
+}
+
+.lab-photo-donut--choco {
+  bottom: 110px;
+  inset-inline-end: 170px;
+}
+
+.lab-photo-disclaimer {
+  position: absolute;
+  top: 16px;
+  inset-inline-start: 16px;
+  z-index: 3;
+}
+
+.lab-photo-placeholder-chip {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-start: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-chocolate);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lab-photo-footer {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lab-photo-footer__title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-chocolate);
+}
+
+.lab-camera-btn {
+  height: 56px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--color-chocolate);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+}
+
+.lab-camera-btn:focus-visible {
+  outline: 3px solid var(--color-berry-ink);
+  outline-offset: 2px;
+}
+
+.lab-conclusion-card {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lab-conclusion-card__label {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-chocolate);
+}
+
+.lab-conclusion-card__textarea {
+  flex: 1;
+  min-height: 60px;
+  resize: none;
+  border: 0;
+  border-radius: 22px;
+  background: var(--color-cream);
+  padding: 14px 16px;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--color-chocolate);
+}
+
+.lab-conclusion-card__textarea:focus-visible {
+  outline: 3px solid var(--color-berry);
+  outline-offset: 2px;
+}
+
+.lab-col-end {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.lab-tasters-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: none;
+}
+
+.lab-tasters-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lab-tasters-header__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  color: var(--color-chocolate);
+}
+
+.lab-tasters-grid {
+  display: flex;
+  gap: 10px;
+}
+
+.lab-taster-card {
+  flex: 1;
+  min-width: 0;
+  border-radius: 28px;
+  padding: 14px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--color-chocolate);
+  transition: transform 140ms var(--ease-standard);
+}
+
+.lab-taster-card:active {
+  transform: scale(0.97);
+}
+
+.lab-taster-card:focus-visible {
+  outline: 3px solid var(--color-berry-ink);
+  outline-offset: 2px;
+}
+
+.lab-taster-card__avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-chocolate);
+}
+
+.lab-taster-card__avatar--peach { background: var(--color-peach-soft); }
+.lab-taster-card__avatar--lilac { background: var(--color-lilac-soft); }
+.lab-taster-card__avatar--sage { background: var(--color-sage-soft); }
+.lab-taster-card__avatar--berry { background: var(--color-berry-soft); }
+
+.lab-taster-card__score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.lab-taster-card__num {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--color-berry);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-taster-card__denom {
+  font-size: 15px;
+  color: var(--color-cocoa);
+  font-weight: 600;
+}
+
+.lab-taster-card__empty {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-cocoa);
+  height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.lab-taster-card__pref {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-cocoa);
+}
+
+/* Mentor suggestion card */
+.lab-mentor-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 32px;
+  background: var(--gradient-lab-mentor);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 196px;
+  box-sizing: border-box;
+  flex: none;
+}
+
+.lab-mentor-card__art {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  height: 196px;
+  width: auto;
+  pointer-events: none;
+}
+
+.lab-mentor-card__quote {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-chocolate);
+  max-width: 270px;
+  position: relative;
+  z-index: 1;
+}
+
+.lab-mentor-card__cta {
+  height: 64px;
+  width: 260px;
+  font-size: 21px;
+  position: relative;
+  z-index: 1;
+}
+
+.lab-mentor-card__lock-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #5A2E3C;
+  position: relative;
+  z-index: 1;
+}
+
+/* Skills Collection */
+.lab-skills-card {
+  margin-top: auto;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+
+.lab-skills-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 20px;
+  max-width: 96px;
+  line-height: 1.15;
+  color: var(--color-chocolate);
+}
+
+.lab-skills-list {
+  display: flex;
+  gap: 18px;
+}
+
+.lab-skill-sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.lab-skill-sticker__circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  border: 2px dashed #E3CCD6;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lab-skill-sticker__circle--earned {
+  border: 0;
+  background: var(--gradient-today);
+  box-shadow: 0 10px 22px rgba(168, 50, 90, 0.3);
+}
+
+.lab-skill-sticker__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-cocoa);
+}
+
+.lab-skill-sticker__label--earned {
+  color: var(--color-chocolate);
+}
+
+/* Feedback sheet dialog */
+.lab-feedback-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(59, 34, 25, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 80;
+}
+
+.lab-feedback-sheet {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface-glass-solid);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lab-feedback-sheet__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--color-chocolate);
+}
+
+.lab-feedback-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.lab-feedback-voice__label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-cocoa);
+  margin-bottom: 6px;
+}
+
+/* Compact landscape (1024x768) — Lab zero vertical scroll */
+@media (max-width: 1100px), (max-height: 780px) {
+  .lab-screen {
+    gap: 12px;
+  }
+  .lab-body {
+    gap: 12px;
+  }
+  .lab-col-start {
+    width: 360px;
+    gap: 12px;
+  }
+  .lab-photo-media {
+    height: 244px;
+  }
+  .lab-photo-footer {
+    padding: 10px 14px;
+  }
+  .lab-camera-btn {
+    height: 48px;
+    font-size: 15px;
+  }
+  .lab-conclusion-card {
+    padding: 14px 16px;
+    gap: 6px;
+  }
+  .lab-col-end {
+    gap: 12px;
+  }
+  .lab-taster-card {
+    padding: 10px 6px;
+  }
+  .lab-taster-card__avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 15px;
+  }
+  .lab-taster-card__num {
+    font-size: 34px;
+  }
+  .lab-taster-card__empty {
+    font-size: 14px;
+    height: 34px;
+  }
+  .lab-mentor-card {
+    padding: 16px 18px;
+    min-height: 170px;
+    gap: 8px;
+  }
+  .lab-mentor-card__quote {
+    font-size: 18px;
+    max-width: 225px;
+  }
+  .lab-mentor-card__cta {
+    height: 56px;
+    width: 220px;
+    font-size: 19px;
+  }
+  .lab-mentor-card__art {
+    height: 164px;
+  }
+  .lab-skills-card {
+    padding: 12px 16px;
+  }
+  .lab-skill-sticker__circle {
+    width: 58px;
+    height: 58px;
+  }
+}
