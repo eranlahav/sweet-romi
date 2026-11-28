@@ -44,6 +44,8 @@ function loadShoppingItems(): ShoppingItem[] {
 interface SavedCookState {
   stepIndex: number;
   timerEndsAtMs: number | null;
+  timerTotalSec: number;
+  timerPausedRemainingSec: number | null;
   timerLabel: string;
   adultConfirmed: boolean;
 }
@@ -51,11 +53,28 @@ interface SavedCookState {
 function loadCookState(): SavedCookState {
   try {
     const raw = localStorage.getItem(COOK_STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as SavedCookState;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SavedCookState>;
+      return {
+        stepIndex: parsed.stepIndex ?? 0,
+        timerEndsAtMs: parsed.timerEndsAtMs ?? null,
+        timerTotalSec: parsed.timerTotalSec ?? 0,
+        timerPausedRemainingSec: parsed.timerPausedRemainingSec ?? null,
+        timerLabel: parsed.timerLabel ?? "",
+        adultConfirmed: parsed.adultConfirmed ?? false,
+      };
+    }
   } catch {
     // ignore storage errors
   }
-  return { stepIndex: 0, timerEndsAtMs: null, timerLabel: "", adultConfirmed: false };
+  return {
+    stepIndex: 0,
+    timerEndsAtMs: null,
+    timerTotalSec: 0,
+    timerPausedRemainingSec: null,
+    timerLabel: "",
+    adultConfirmed: false,
+  };
 }
 
 export function App() {
@@ -307,9 +326,58 @@ export function App() {
     );
   }
 
-  const remainingSec = cookState.timerEndsAtMs
-    ? Math.max(0, Math.ceil((cookState.timerEndsAtMs - nowMs) / 1000))
-    : 0;
+  const timerRunning =
+    cookState.timerEndsAtMs !== null && cookState.timerEndsAtMs > nowMs;
+  const remainingSec = timerRunning
+    ? Math.max(0, Math.ceil((cookState.timerEndsAtMs! - nowMs) / 1000))
+    : cookState.timerPausedRemainingSec ?? 0;
+
+  function handleToggleTimerPlayPause() {
+    if (timerRunning) {
+      setCookState((prev) => ({
+        ...prev,
+        timerPausedRemainingSec: remainingSec,
+        timerEndsAtMs: null,
+      }));
+      return;
+    }
+    const resumeSec =
+      cookState.timerPausedRemainingSec && cookState.timerPausedRemainingSec > 0
+        ? cookState.timerPausedRemainingSec
+        : currentStep.timerSeconds ?? 300;
+    const totalSec =
+      cookState.timerTotalSec > 0 ? Math.max(cookState.timerTotalSec, resumeSec) : resumeSec;
+    setCookState((prev) => ({
+      ...prev,
+      timerLabel: prev.timerLabel || "זמן עבודה",
+      timerTotalSec: totalSec,
+      timerPausedRemainingSec: null,
+      timerEndsAtMs: Date.now() + resumeSec * 1000,
+    }));
+  }
+
+  function handleAddTimerMinute() {
+    if (timerRunning && cookState.timerEndsAtMs) {
+      setCookState((prev) => ({
+        ...prev,
+        timerTotalSec: Math.max(prev.timerTotalSec, remainingSec) + 60,
+        timerEndsAtMs: (prev.timerEndsAtMs ?? Date.now()) + 60_000,
+      }));
+      return;
+    }
+    const baseSec =
+      cookState.timerPausedRemainingSec !== null && cookState.timerPausedRemainingSec > 0
+        ? cookState.timerPausedRemainingSec
+        : currentStep.timerSeconds ?? 0;
+    const nextSec = baseSec + 60;
+    setCookState((prev) => ({
+      ...prev,
+      timerLabel: prev.timerLabel || "זמן עבודה",
+      timerTotalSec: Math.max(prev.timerTotalSec, nextSec),
+      timerPausedRemainingSec: nextSec,
+      timerEndsAtMs: null,
+    }));
+  }
 
   const dockProps = {
     state: dockState,
@@ -360,30 +428,36 @@ export function App() {
           currentStep={currentStep}
           stepSafety={stepSafety}
           remainingSec={remainingSec}
+          timerTotalSec={cookState.timerTotalSec}
+          timerRunning={timerRunning}
           timerLabel={cookState.timerLabel}
           pinInput={pinInput}
           pinError={pinError}
           onPinInputChange={setPinInput}
           onParentPinUnlock={() => void handleParentPinUnlock()}
-          onStartTimer={(label, sec) =>
+          onToggleTimerPlayPause={handleToggleTimerPlayPause}
+          onAddTimerMinute={handleAddTimerMinute}
+          onPrevStep={() =>
             setCookState((prev) => ({
               ...prev,
-              timerLabel: label,
-              timerEndsAtMs: Date.now() + sec * 1000,
+              stepIndex: Math.max(0, prev.stepIndex - 1),
+              timerEndsAtMs: null,
+              timerPausedRemainingSec: null,
+              timerTotalSec: 0,
+              timerLabel: "",
             }))
-          }
-          onStopTimer={() =>
-            setCookState((prev) => ({ ...prev, timerEndsAtMs: null, timerLabel: "" }))
-          }
-          onPrevStep={() =>
-            setCookState((prev) => ({ ...prev, stepIndex: Math.max(0, prev.stepIndex - 1) }))
           }
           onNextStep={() =>
             setCookState((prev) => ({
               ...prev,
               stepIndex: Math.min(activeVersion.steps.length - 1, prev.stepIndex + 1),
+              timerEndsAtMs: null,
+              timerPausedRemainingSec: null,
+              timerTotalSec: 0,
+              timerLabel: "",
             }))
           }
+          onFinishCooking={() => navigate("lab")}
           onExit={goBack}
           dockProps={dockProps}
         />
