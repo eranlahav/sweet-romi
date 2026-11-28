@@ -71,7 +71,7 @@ export const SEED_USER_PROFILE: UserProfile = {
 
 export const SEED_MENTOR: MentorProfile = {
   id: "main",
-  name: "שף נועה",
+  name: "שף אמילי",
   avatarStyle: "pastry-chef-2d",
   proactiveLearningLevel: "medium",
 };
@@ -246,7 +246,7 @@ export const SEED_DAILY_TASKS: DailyTask[] = [
     projectId: "week-donuts-01",
     dayOfWeek: 6,
     title: "פגישת תכנון שבועית",
-    description: "שיחה עם שף נועה, בחירת דונאטס (6 יחידות) ורשימת קניות.",
+    description: "שיחה עם שף אמילי, בחירת דונאטס (6 יחידות) ורשימת קניות.",
     startTime: "11:00",
     activeMinutes: 20,
     passiveMinutes: 0,
