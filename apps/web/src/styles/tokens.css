@@ -2109,3 +2109,359 @@ body {
     font-size: 18px;
   }
 }
+
+/* ==========================================================================
+   Task 8 — Weekly Journey (02-weekly-journey.png)
+   ========================================================================== */
+
+.journey-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+
+.journey-legend {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.journey-strip {
+  display: flex;
+  gap: 10px;
+  padding-top: 14px;
+  flex: none;
+}
+
+.journey-day {
+  flex: 1;
+  min-width: 0;
+  height: 236px;
+  box-sizing: border-box;
+  border-radius: 30px;
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  position: relative;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--color-chocolate);
+  border: 1.5px solid var(--surface-glass-border);
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-glass);
+  transition: transform 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard);
+}
+
+.journey-day:focus-visible {
+  outline: 3px solid var(--color-berry-ink);
+  outline-offset: 2px;
+}
+
+.journey-day--today {
+  border: 0;
+  background: var(--gradient-today);
+  color: #FFFFFF;
+  transform: translateY(-12px);
+  box-shadow: var(--shadow-today);
+}
+
+.journey-day--blocked {
+  border: 0;
+  background: repeating-linear-gradient(135deg, #F1EAF6 0 12px, #E8DFF1 12px 24px);
+  color: var(--color-cocoa);
+  box-shadow: none;
+}
+
+.journey-day--free {
+  background: rgba(255, 255, 255, 0.35);
+  border: 2px dashed #D9C2CC;
+  color: var(--color-cocoa);
+  box-shadow: none;
+}
+
+.journey-day--selected:not(.journey-day--today) {
+  outline: 2.5px solid var(--color-berry);
+  outline-offset: -2px;
+}
+
+.journey-day__done-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-sage-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.journey-day__today-tag {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #FFFFFF;
+  color: var(--color-berry-ink);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 6px 14px rgba(125, 31, 66, 0.18);
+  white-space: nowrap;
+}
+
+.journey-day__name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.journey-day__date {
+  font-size: 13px;
+  color: var(--color-cocoa);
+}
+
+.journey-day--today .journey-day__date {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.journey-day__circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.journey-day__circle--lilac { background: var(--color-lilac-soft); }
+.journey-day__circle--berry { background: var(--color-berry-soft); }
+.journey-day__circle--peach { background: var(--color-peach-soft); }
+.journey-day__circle--today { background: rgba(255, 255, 255, 0.25); }
+.journey-day__circle--translucent { background: rgba(255, 255, 255, 0.6); }
+
+.journey-day__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  min-height: 38px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.journey-bottom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+
+.journey-detail-card {
+  flex: 1.35;
+  min-width: 0;
+  position: relative;
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.journey-detail-card__art {
+  position: absolute;
+  inset-inline-end: 10px;
+  bottom: 0;
+  height: 200px;
+  width: auto;
+  pointer-events: none;
+}
+
+.journey-detail-card__chips {
+  display: flex;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.journey-detail-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--color-chocolate);
+  position: relative;
+  z-index: 1;
+}
+
+.journey-detail-card__desc {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--color-cocoa);
+  max-width: 380px;
+  position: relative;
+  z-index: 1;
+}
+
+.journey-step-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 420px;
+  position: relative;
+  z-index: 1;
+}
+
+.journey-detail-card__cta {
+  margin-top: auto;
+  width: 280px;
+  height: 68px;
+  font-size: 22px;
+  position: relative;
+  z-index: 1;
+}
+
+.journey-versions-card {
+  flex: 1;
+  min-width: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.journey-versions-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+  color: var(--color-chocolate);
+}
+
+.journey-versions-flow {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.journey-version-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.journey-version-col__v2-art {
+  position: relative;
+}
+
+.journey-version-col__berry {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -6px;
+  transform: rotate(-20deg);
+}
+
+.journey-version-col__name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--color-chocolate);
+}
+
+.journey-version-col__name--berry {
+  color: var(--color-berry);
+}
+
+.journey-version-col__sub {
+  font-size: 14px;
+  color: var(--color-cocoa);
+}
+
+.journey-versions-arrow {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(125, 31, 66, 0.12);
+}
+
+/* Compact landscape (1024x768) — Weekly Journey zero vertical scroll */
+@media (max-width: 1100px), (max-height: 780px) {
+  .journey-screen {
+    gap: 12px;
+  }
+  .journey-day {
+    height: 212px;
+    padding: 12px 6px;
+    gap: 6px;
+  }
+  .journey-day__done-badge {
+    top: 8px;
+    left: 8px;
+    width: 22px;
+    height: 22px;
+  }
+  .journey-day__name {
+    font-size: 19px;
+  }
+  .journey-day__circle {
+    width: 60px;
+    height: 60px;
+  }
+  .journey-day__title {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .journey-detail-card {
+    padding: 18px 20px;
+    gap: 8px;
+  }
+  .journey-detail-card__title {
+    font-size: 26px;
+  }
+  .journey-detail-card__desc {
+    font-size: 15px;
+    max-width: 310px;
+  }
+  .journey-detail-card__art {
+    height: 164px;
+  }
+  .journey-detail-card__cta {
+    height: 58px;
+    width: 230px;
+    font-size: 20px;
+  }
+  .journey-versions-card {
+    padding: 18px;
+  }
+  .journey-version-col__donut {
+    width: 96px;
+    height: 96px;
+  }
+  .journey-version-col__name {
+    font-size: 17px;
+  }
+}
