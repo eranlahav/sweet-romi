@@ -5,6 +5,7 @@ import { Donut } from "./illustrations";
 import { MentorDock, type MentorDockProps } from "./MentorDock";
 import { SegmentProgress } from "./SegmentProgress";
 import { resolveHighlightedTiles } from "../screens/cooking-helpers";
+import { useMediaQuery } from "../navigation/useMediaQuery";
 import noaPausedCalm from "../assets/mentor/noa-paused-calm.webp";
 
 const KEYPAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
@@ -46,6 +47,7 @@ export function AdultGateView({
   dockProps: Omit<MentorDockProps, "layout">;
 }) {
   const [focusHint] = useState(false);
+  const isPhone = useMediaQuery("(max-width: 720px)");
   const totalSteps = activeVersion.steps.length;
   const facts = resolveHighlightedTiles(currentStep);
   const dotCount = Math.max(4, Math.min(8, pinInput.length));
@@ -260,7 +262,12 @@ export function AdultGateView({
           חזרה לשלב <Num>{Math.max(1, stepIndex)}</Num>
         </GlassButton>
 
-        <MentorDock {...dockProps} state="paused" layout="pill" mode="tap" />
+        <MentorDock
+          {...dockProps}
+          state="paused"
+          layout={isPhone ? "orb" : "pill"}
+          mode="tap"
+        />
 
         <button type="button" disabled className="adult-gate-locked-btn">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -3376,3 +3376,384 @@ body {
     height: 58px;
   }
 }
+
+/* ==========================================================================
+   Task 11 — Portrait Tablet & Phone Polish (06-phone-today, 07-phone-cooking)
+   ========================================================================== */
+
+@media (orientation: portrait), (max-width: 999px) {
+  .app-shell-v2__main {
+    padding: 16px 16px calc(186px + env(safe-area-inset-bottom, 0px));
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .app-shell-v2__fullscreen {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .bottom-nav-v2 {
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottom-nav-v2__orb {
+    bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: 14px;
+  }
+
+  /* Today portrait/phone */
+  .today-screen {
+    height: auto;
+  }
+  .today-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Journey portrait/phone */
+  .journey-screen {
+    height: auto;
+  }
+  .journey-strip {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+  .journey-day {
+    flex: 0 0 124px;
+    scroll-snap-align: start;
+  }
+  .journey-bottom {
+    flex-direction: column;
+  }
+
+  /* Recipe Book portrait/phone */
+  .recipes-screen {
+    height: auto;
+  }
+  .recipes-body {
+    flex-direction: column;
+  }
+  .recipes-list-card {
+    width: 100%;
+    overflow: visible;
+  }
+  .recipes-list-card__art {
+    display: none;
+  }
+  .recipes-list {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .recipe-list-item {
+    flex: 0 0 220px;
+  }
+  .recipe-stage {
+    width: 100%;
+  }
+
+  /* Lab portrait/phone */
+  .lab-screen {
+    height: auto;
+  }
+  .lab-body {
+    flex-direction: column;
+  }
+  .lab-col-start {
+    width: 100%;
+  }
+  .lab-tasters-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Cooking & Adult Gate portrait/phone: scrollable body above fixed footer */
+  .cooking-screen {
+    height: auto;
+    min-height: 100dvh;
+    padding: 14px 16px calc(122px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+  }
+  .cooking-topbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .cooking-progress-group {
+    flex: 1 1 auto;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cooking-body {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .cooking-aside {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .cooking-timer-card {
+    flex: 1 1 240px;
+  }
+  .cooking-tip-card {
+    flex: 1 1 240px;
+    min-height: 160px;
+  }
+  .cooking-footer {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    height: auto;
+    padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(251, 238, 243, 0) 0%, rgba(251, 238, 243, 0.96) 28%);
+    z-index: 40;
+  }
+  .adult-gate-screen .cooking-footer {
+    background: linear-gradient(180deg, rgba(255, 242, 230, 0) 0%, rgba(255, 242, 230, 0.96) 28%);
+  }
+
+  /* Adult Gate stacked cleanly so keypad stays visible */
+  .adult-gate-body {
+    flex-direction: column;
+  }
+  .adult-gate-card__art,
+  .adult-gate-card__bubble {
+    display: none;
+  }
+  .adult-pin-panel {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* Phone-specific refinements (<= 600px, matching 06-phone-today & 07-phone-cooking) */
+@media (max-width: 600px) {
+  .today-header__date {
+    font-size: 14px;
+  }
+  .today-header__title {
+    font-size: 32px;
+  }
+  .today-hero {
+    min-height: 200px;
+    border-radius: 32px;
+  }
+  .today-hero__title {
+    font-size: 30px;
+  }
+  .today-hero__desc {
+    display: none;
+  }
+  .today-card-next__title {
+    font-size: 24px;
+  }
+  .today-card-qty {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .today-card-qty__donuts,
+  .today-card-qty__caption {
+    display: none;
+  }
+  .qty-selector--circle {
+    flex: 1;
+  }
+  .qty-selector__btn--circle {
+    flex: 1;
+    min-width: 56px;
+  }
+
+  /* Phone cooking mode (07-phone-cooking.png) */
+  .cooking-topbar {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .cooking-exit-btn {
+    height: 56px;
+    padding-inline: 14px;
+    font-size: 16px;
+    gap: 6px;
+  }
+  .cooking-progress-group {
+    display: contents;
+  }
+  .cooking-progress-group__label {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: center;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .cooking-progress-group .segment-progress {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cooking-progress-group .segment-progress__bar {
+    flex: 1;
+  }
+  .cooking-yield-chip,
+  .adult-gate-voice-chip {
+    grid-column: 3;
+    grid-row: 1;
+    height: 56px;
+    padding-inline: 10px 14px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .cooking-main-card {
+    padding: 20px;
+    border-radius: 32px;
+  }
+  .cooking-main-card__title {
+    font-size: 32px;
+  }
+  .cooking-main-card__instruction {
+    font-size: 20px;
+  }
+  .cooking-tiles {
+    gap: 10px;
+  }
+  .cooking-tile {
+    flex-direction: column;
+    text-align: center;
+    padding: 14px 10px;
+    gap: 8px;
+  }
+  .cooking-tile__number {
+    font-size: 40px;
+  }
+  .cooking-tile__unit {
+    font-size: 20px;
+  }
+  .cooking-tile__label {
+    font-size: 16px;
+  }
+
+  /* Compact pill timer row on phone */
+  .cooking-timer-card {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 18px;
+    border-radius: 999px;
+  }
+  .cooking-timer-ring {
+    width: auto;
+    height: auto;
+  }
+  .cooking-timer-ring__svg {
+    display: none;
+  }
+  .cooking-timer-ring__value {
+    position: static;
+  }
+  .cooking-timer-ring__clock {
+    font-size: 34px;
+    color: var(--color-berry);
+  }
+  .cooking-timer-card__btn {
+    width: 56px;
+    height: 56px;
+  }
+  .cooking-tip-card__art {
+    height: 140px;
+  }
+
+  /* Fixed phone cooking footer: [הקודם 104x72] [orb] [הבא flex x 72] */
+  .cooking-footer {
+    gap: 10px;
+  }
+  .cooking-nav-btn {
+    height: 72px;
+    font-size: 20px;
+    padding-inline: 14px;
+  }
+  .cooking-footer > .btn-glass {
+    width: 104px;
+    flex: none;
+  }
+  .cooking-footer > .btn-glass.adult-gate-back-btn {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    gap: 4px;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .cooking-footer > .btn-pill {
+    flex: 1;
+    width: auto;
+  }
+  .adult-gate-locked-btn {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: 72px;
+    font-size: 15px;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .adult-gate-card {
+    padding: 14px 16px;
+    gap: 6px;
+    border-radius: 28px;
+  }
+  .adult-gate-card__title {
+    font-size: 26px;
+  }
+  .adult-gate-card__desc {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .adult-gate-facts {
+    gap: 8px;
+  }
+  .adult-gate-fact {
+    padding: 8px 12px;
+    border-radius: 18px;
+  }
+  .adult-gate-fact__number {
+    font-size: 24px;
+  }
+  .adult-gate-steps {
+    flex-direction: row;
+    flex-wrap: wrap;
+    font-size: 13px;
+    gap: 6px 10px;
+  }
+  .adult-gate-steps__num {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+  .adult-pin-panel {
+    padding: 14px 16px;
+    gap: 8px;
+    border-radius: 28px;
+  }
+  .adult-pin-panel__title {
+    font-size: 20px;
+  }
+  .adult-pin-keypad {
+    gap: 6px;
+  }
+  .adult-pin-key {
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+  }
+  .adult-pin-submit {
+    height: 56px;
+    font-size: 18px;
+  }
+}

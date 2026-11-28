@@ -20,6 +20,7 @@ import { SegmentProgress } from "../components/SegmentProgress";
 import { TimerRing } from "../components/TimerRing";
 import { AdultGateView } from "../components/AdultGateView";
 import { formatConfirmedTime } from "../safety/cooking-gate";
+import { useMediaQuery } from "../navigation/useMediaQuery";
 import {
   getNextButtonLabel,
   resolveHighlightedTiles,
@@ -125,6 +126,7 @@ export function CookingScreen({
     };
   }, []);
 
+  const isPhone = useMediaQuery("(max-width: 720px)");
   const totalSteps = activeVersion.steps.length;
   const isLastStep = stepIndex >= totalSteps - 1;
   const nextLabel = getNextButtonLabel(stepIndex, totalSteps);
@@ -292,7 +294,7 @@ export function CookingScreen({
           הקודם
         </GlassButton>
 
-        <MentorDock {...dockProps} layout="pill" mode="tap" />
+        <MentorDock {...dockProps} layout={isPhone ? "orb" : "pill"} mode="tap" />
 
         <PillButton
           size="xl"
