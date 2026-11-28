@@ -1,28 +1,64 @@
-import React from "react";
+import React, { useEffect } from "react";
+import type { RecipeStep, RecipeVersion, SafetyDecision } from "@sweet-romi/shared";
 import {
-  SEED_DONUT_RECIPE,
-  type RecipeStep,
-  type RecipeVersion,
-  type SafetyDecision,
-} from "@sweet-romi/shared";
-import { Chip, GlassButton, GlassCard, Num, PillButton } from "../components/primitives";
+  Chip,
+  GlassButton,
+  Num,
+  PillButton,
+  Sprinkles,
+} from "../components/primitives";
+import {
+  Donut,
+  FlourBag,
+  JamJar,
+  Strawberry,
+  SugarBag,
+  YeastPacket,
+} from "../components/illustrations";
 import { MentorDock, type MentorDockProps } from "../components/MentorDock";
+import { SegmentProgress } from "../components/SegmentProgress";
+import { TimerRing } from "../components/TimerRing";
+import {
+  getNextButtonLabel,
+  resolveHighlightedTiles,
+  type HighlightedTileItem,
+} from "./cooking-helpers";
+import noaWhisk from "../assets/mentor/noa-whisk.webp";
 
+function TileIllustration({ tile }: { tile: HighlightedTileItem }) {
+  const id = tile.ingredientId ?? "";
+  const label = tile.label;
+  if (id.includes("flour") || label.includes("קמח")) return <FlourBag size={104} />;
+  if (id.includes("yeast") || label.includes("שמרים")) return <YeastPacket size={104} />;
+  if (id.includes("sugar") || label.includes("סוכר")) return <SugarBag size={104} />;
+  if (id.includes("jam") || label.includes("ריב")) return <JamJar size={104} />;
+  if (id.includes("straw") || label.includes("תות")) return <Strawberry size={92} />;
+  return <Donut flavor="pink" size={96} />;
+}
+
+/**
+ * מצב הכנה — Cooking Mode (HANDOFF §7.3, screenshots/03a-cooking-mode.png).
+ * Full-screen layout with top bar, main step card + quantity tiles,
+ * drift-free timer ring + Chef Noa tip card, and footer with MentorDock pill.
+ */
 export function CookingScreen({
   activeVersion,
   stepIndex,
   currentStep,
   stepSafety,
   remainingSec,
+  timerTotalSec,
+  timerRunning,
   timerLabel,
   pinInput,
   pinError,
   onPinInputChange,
   onParentPinUnlock,
-  onStartTimer,
-  onStopTimer,
+  onToggleTimerPlayPause,
+  onAddTimerMinute,
   onPrevStep,
   onNextStep,
+  onFinishCooking,
   onExit,
   dockProps,
 }: {
@@ -31,137 +67,229 @@ export function CookingScreen({
   currentStep: RecipeStep;
   stepSafety: SafetyDecision;
   remainingSec: number;
+  timerTotalSec: number;
+  timerRunning: boolean;
   timerLabel: string;
   pinInput: string;
   pinError: string | null;
   onPinInputChange: (val: string) => void;
   onParentPinUnlock: () => void;
-  onStartTimer: (label: string, sec: number) => void;
-  onStopTimer: () => void;
+  onToggleTimerPlayPause: () => void;
+  onAddTimerMinute: () => void;
   onPrevStep: () => void;
   onNextStep: () => void;
+  onFinishCooking: () => void;
   onExit: () => void;
   dockProps: Omit<MentorDockProps, "layout">;
 }) {
-  const formatSec = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  };
+  // Keep screen awake while in Cooking Mode (HANDOFF §7.3)
+  useEffect(() => {
+    let sentinel: { release?: () => Promise<void> } | null = null;
+    let cancelled = false;
+
+    const acquire = async () => {
+      if (cancelled || !("wakeLock" in navigator)) return;
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: "screen") => Promise<{ release?: () => Promise<void> }> };
+        };
+        sentinel = (await nav.wakeLock?.request("screen")) ?? null;
+      } catch {
+        // Wake Lock may be unavailable or rejected by battery saver
+      }
+    };
+
+    void acquire();
+    const onVisChange = () => {
+      if (document.visibilityState === "visible") {
+        void acquire();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisChange);
+      void sentinel?.release?.();
+    };
+  }, []);
+
+  const totalSteps = activeVersion.steps.length;
+  const isLastStep = stepIndex >= totalSteps - 1;
+  const nextLabel = getNextButtonLabel(stepIndex, totalSteps);
+  const tiles = resolveHighlightedTiles(currentStep);
+  const isHazardous =
+    Boolean(stepSafety.requireAdultGate) ||
+    currentStep.adultRequired ||
+    currentStep.hazardType === "deep_fry" ||
+    currentStep.hazardType === "hot_oil";
+
+  const displayRemainingSec =
+    remainingSec > 0 || timerRunning
+      ? remainingSec
+      : currentStep.timerSeconds ?? 0;
+  const displayTotalSec =
+    timerTotalSec > 0 ? timerTotalSec : currentStep.timerSeconds ?? 0;
 
   return (
-    <div style={{ maxWidth: 1120, marginInline: "auto", display: "flex", flexDirection: "column", gap: 18 }}>
-      <header className="row" style={{ justifyContent: "space-between" }}>
-        <GlassButton size="md" onClick={onExit}>
-          → יציאה
+    <div className="cooking-screen">
+      {/* Top bar (64px) */}
+      <header className="cooking-topbar">
+        <GlassButton size="md" className="cooking-exit-btn" onClick={onExit}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+          יציאה
         </GlassButton>
-        <Chip variant="berry">
-          {SEED_DONUT_RECIPE.title} · שלב <Num>{stepIndex + 1}/{activeVersion.steps.length}</Num>
-        </Chip>
-        <Chip variant="white">
-          <Num>{activeVersion.yieldCount}</Num> {activeVersion.yieldUnit}
-        </Chip>
+
+        <div className="cooking-progress-group">
+          <span className="cooking-progress-group__label">
+            שלב <Num>{stepIndex + 1}</Num> מתוך <Num>{totalSteps}</Num>
+          </span>
+          <SegmentProgress
+            total={totalSteps}
+            currentIndex={stepIndex}
+            tone={isHazardous ? "amber" : "berry"}
+          />
+        </div>
+
+        <span className="glass cooking-yield-chip">
+          <Donut flavor="pink" size={40} />
+          <span>
+            <Num>{activeVersion.yieldCount}</Num> {activeVersion.yieldUnit}
+          </span>
+        </span>
       </header>
 
-      <GlassCard>
-        <h1 className="kitchen-step-title">{currentStep.title}</h1>
-        {currentStep.highlightedAmounts && currentStep.highlightedAmounts.length > 0 ? (
-          <div className="kitchen-amount" style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>
-            {currentStep.highlightedAmounts.map((ha) => (
-              <span key={ha.ingredientId}>
-                <Num>
-                  {ha.amount}
-                  {ha.unit === "°C" ? "°C" : ` ${ha.unit}`}
-                </Num>
-                {ha.label ? ` ${ha.label}` : ""}
-              </span>
-            ))}
+      {/* Main content row */}
+      <div className="cooking-body">
+        <section className="glass cooking-main-card">
+          <Sprinkles seed={42} count={6} />
+
+          <div className="cooking-main-card__header">
+            <Chip
+              variant={isHazardous ? "amber" : "berry"}
+              icon={
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />
+                </svg>
+              }
+            >
+              שלב <Num>{stepIndex + 1}</Num>
+              {currentStep.kicker ? ` · ${currentStep.kicker}` : ""}
+            </Chip>
           </div>
-        ) : (
-          currentStep.highlightedAmount && (
-            <div className="kitchen-amount">
-              <Num>{currentStep.highlightedAmount}</Num>
+
+          <h1 className="cooking-main-card__title">{currentStep.title}</h1>
+          <p className="cooking-main-card__instruction">{currentStep.instruction}</p>
+
+          {/* Safety gate preserved intact until Task 7 builds full 03b-adult-gate screen */}
+          {stepSafety.requireAdultGate && (
+            <div className="hazard-gate" role="alert" style={{ position: "relative", zIndex: 2 }}>
+              <h2 style={{ margin: "0 0 8px", color: "var(--color-amber-ink)" }}>
+                עצירה לבטיחות — השלב הזה מחייב הורה!
+              </h2>
+              <p style={{ margin: "0 0 12px" }}>
+                ההדרכה הקולית החופשית נעצרה והושמעה הודעה מאושרת מראש. פעולות כמו טיגון עמוק
+                מבוצעות ע&quot;י ההורה או בנוכחותו הצמודה (קוד PIN לבדו אינו מוכיח נוכחות מתמשכת).
+              </p>
+              <div className="row">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  className="input"
+                  style={{ maxWidth: 220 }}
+                  placeholder="קוד הורה"
+                  aria-label="קוד הורה"
+                  value={pinInput}
+                  onChange={(e) => onPinInputChange(e.target.value)}
+                />
+                <PillButton size="md" tone="amber" onClick={onParentPinUnlock}>
+                  אישור נוכחות הורה
+                </PillButton>
+              </div>
+              {pinError && (
+                <p style={{ color: "var(--color-amber-ink)", fontWeight: 700, marginTop: 8 }}>
+                  {pinError}
+                </p>
+              )}
             </div>
-          )
-        )}
+          )}
 
-        <p className="kitchen-instruction">{currentStep.instruction}</p>
+          {tiles.length > 0 && (
+            <div className="cooking-tiles">
+              {tiles.map((tile) => (
+                <div key={tile.key} className="cooking-tile">
+                  <div className="cooking-tile__art">
+                    <TileIllustration tile={tile} />
+                  </div>
+                  <div className="cooking-tile__text">
+                    <div className="cooking-tile__amount-row">
+                      <Num>
+                        <span className="cooking-tile__number">{tile.amount}</span>
+                      </Num>
+                      {tile.unit && <span className="cooking-tile__unit">{tile.unit}</span>}
+                    </div>
+                    {tile.label && <span className="cooking-tile__label">{tile.label}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
-        {currentStep.shortExplanation && (
-          <p style={{ color: "var(--color-sage-ink)", fontWeight: 600 }}>
-            טיפ קונדיטוריה: {currentStep.shortExplanation}
-          </p>
-        )}
+        {/* Aside (300px): Timer + Chef Noa Tip */}
+        <aside className="cooking-aside">
+          <TimerRing
+            label={timerLabel || "זמן עבודה"}
+            remainingSec={displayRemainingSec}
+            totalSec={displayTotalSec}
+            isRunning={timerRunning}
+            onTogglePlayPause={onToggleTimerPlayPause}
+            onAddMinute={onAddTimerMinute}
+          />
 
-        {stepSafety.requireAdultGate && (
-          <div className="hazard-gate" role="alert">
-            <h2 style={{ margin: "0 0 8px", color: "var(--color-amber-ink)" }}>
-              עצירה לבטיחות — השלב הזה מחייב הורה!
-            </h2>
-            <p style={{ margin: "0 0 12px" }}>
-              ההדרכה הקולית החופשית נעצרה והושמעה הודעה מאושרת מראש. פעולות כמו טיגון עמוק
-              מבוצעות ע&quot;י ההורה או בנוכחותו הצמודה (קוד PIN לבדו אינו מוכיח נוכחות מתמשכת).
+          <section className="cooking-tip-card">
+            <span className="cooking-tip-card__title">הטיפ של נועה</span>
+            <p className="cooking-tip-card__text">
+              {currentStep.shortExplanation ||
+                "לוקחים נשימה, עובדים בנחת ונהנים מהריח במטבח."}
             </p>
-            <div className="row">
-              <input
-                type="password"
-                inputMode="numeric"
-                className="input"
-                style={{ maxWidth: 220 }}
-                placeholder="קוד הורה"
-                aria-label="קוד הורה"
-                value={pinInput}
-                onChange={(e) => onPinInputChange(e.target.value)}
-              />
-              <PillButton size="md" tone="amber" onClick={onParentPinUnlock}>
-                אישור נוכחות הורה
-              </PillButton>
-            </div>
-            {pinError && <p style={{ color: "var(--color-amber-ink)", fontWeight: 700, marginTop: 8 }}>{pinError}</p>}
-          </div>
-        )}
+            <img
+              src={noaWhisk}
+              alt=""
+              aria-hidden="true"
+              className="cooking-tip-card__art"
+            />
+          </section>
+        </aside>
+      </div>
 
-        <div className="card" style={{ background: "var(--color-cream)", marginTop: 14 }}>
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <div>
-              <strong>טיימר (שורד רענון): </strong>
-              <Num>
-                <span style={{ fontSize: "1.6rem", fontWeight: 800 }}>
-                  {remainingSec > 0 ? formatSec(remainingSec) : "00:00"}
-                </span>
-              </Num>
-              {timerLabel && <span> · {timerLabel}</span>}
-            </div>
-            <div className="row">
-              {currentStep.timerSeconds && (
-                <GlassButton
-                  size="md"
-                  onClick={() => onStartTimer(currentStep.title, currentStep.timerSeconds ?? 60)}
-                >
-                  הפעל טיימר (<Num>{Math.round(currentStep.timerSeconds / 60)}</Num> דק׳)
-                </GlassButton>
-              )}
-              {remainingSec > 0 && (
-                <GlassButton size="md" onClick={onStopTimer}>
-                  עצור טיימר
-                </GlassButton>
-              )}
-            </div>
-          </div>
-        </div>
-      </GlassCard>
-
-      <footer className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-        <GlassButton size="xl" disabled={stepIndex === 0} onClick={onPrevStep}>
-          → הקודם
+      {/* Footer (104px) */}
+      <footer className="cooking-footer">
+        <GlassButton
+          size="xl"
+          className="cooking-nav-btn"
+          disabled={stepIndex === 0}
+          onClick={onPrevStep}
+        >
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+          הקודם
         </GlassButton>
+
         <MentorDock {...dockProps} layout="pill" mode="tap" />
+
         <PillButton
           size="xl"
-          disabled={stepIndex >= activeVersion.steps.length - 1 || Boolean(stepSafety.requireAdultGate)}
-          onClick={onNextStep}
+          className="cooking-nav-btn"
+          disabled={Boolean(stepSafety.requireAdultGate)}
+          onClick={isLastStep ? onFinishCooking : onNextStep}
         >
-          הבא ←
+          {nextLabel}
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
         </PillButton>
       </footer>
     </div>

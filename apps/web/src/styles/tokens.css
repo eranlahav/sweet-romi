@@ -1317,3 +1317,411 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Task 6 — Cooking Mode, SegmentProgress, TimerRing (03a-cooking-mode.png)
+   ========================================================================== */
+
+.app-shell-v2__fullscreen {
+  height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.cooking-screen {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 20px 32px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cooking-topbar {
+  height: 64px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cooking-exit-btn {
+  height: 56px;
+  padding: 0 22px;
+  font-size: 18px;
+}
+
+.cooking-progress-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cooking-progress-group__label {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--color-chocolate);
+  white-space: nowrap;
+}
+
+.segment-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.segment-progress__bar {
+  height: 14px;
+  border-radius: 7px;
+  transition: width 220ms var(--ease-standard), background 220ms var(--ease-standard);
+}
+
+.segment-progress__bar--done {
+  width: 44px;
+  background: var(--color-sage-strong);
+}
+
+.segment-progress__bar--current {
+  width: 72px;
+  background: linear-gradient(90deg, #C2466F, #9A2B52);
+}
+
+.segment-progress__bar--current.segment-progress__bar--amber {
+  background: var(--gradient-amber-cta);
+}
+
+.segment-progress__bar--future {
+  width: 44px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.cooking-yield-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 8px 0 18px;
+  border-radius: var(--radius-pill);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-chocolate);
+  white-space: nowrap;
+}
+
+.cooking-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+}
+
+.cooking-main-card {
+  flex: 1;
+  min-width: 0;
+  border-radius: 40px;
+  padding: 32px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cooking-main-card__header {
+  position: relative;
+  z-index: 2;
+}
+
+.cooking-main-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 50px;
+  line-height: 1.05;
+  color: var(--color-chocolate);
+  position: relative;
+  z-index: 2;
+}
+
+.cooking-main-card__instruction {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--color-chocolate);
+  max-width: 640px;
+  position: relative;
+  z-index: 2;
+}
+
+.cooking-tiles {
+  display: flex;
+  gap: 16px;
+  margin-top: auto;
+  position: relative;
+  z-index: 2;
+}
+
+.cooking-tile {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-cream);
+  border-radius: 30px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: inset 0 0 0 1.5px #F3E2D6;
+}
+
+.cooking-tile__art {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cooking-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cooking-tile__amount-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cooking-tile__number {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1;
+  color: var(--color-chocolate);
+  font-variant-numeric: tabular-nums;
+}
+
+.cooking-tile__unit {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--color-chocolate);
+}
+
+.cooking-tile__label {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--color-cocoa);
+}
+
+.cooking-aside {
+  width: 300px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.cooking-timer-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.cooking-timer-card__label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-cocoa);
+}
+
+.cooking-timer-ring {
+  position: relative;
+  width: 176px;
+  height: 176px;
+}
+
+.cooking-timer-ring__svg {
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.cooking-timer-ring__value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cooking-timer-ring__clock {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 50px;
+  line-height: 1;
+  color: var(--color-chocolate);
+  font-variant-numeric: tabular-nums;
+}
+
+.cooking-timer-card__actions {
+  display: flex;
+  gap: 12px;
+}
+
+.cooking-timer-card__btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--color-berry-soft);
+  color: var(--color-berry-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-standard);
+}
+
+.cooking-timer-card__btn:active {
+  transform: scale(0.95);
+}
+
+.cooking-timer-card__btn:focus-visible {
+  outline: 3px solid var(--color-berry);
+  outline-offset: 2px;
+}
+
+.cooking-tip-card {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  border-radius: 32px;
+  background: var(--gradient-tip);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.cooking-tip-card__title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: #7A3B14;
+  position: relative;
+  z-index: 1;
+}
+
+.cooking-tip-card__text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--color-chocolate);
+  max-width: 170px;
+  position: relative;
+  z-index: 1;
+}
+
+.cooking-tip-card__art {
+  position: absolute;
+  inset-inline-end: -14px;
+  bottom: -6px;
+  height: 190px;
+  width: auto;
+  pointer-events: none;
+}
+
+.cooking-footer {
+  height: 104px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cooking-nav-btn {
+  width: 260px;
+  height: 84px;
+  font-size: 26px;
+}
+
+/* Compact landscape (1024x768) — zero vertical scroll */
+@media (max-width: 1100px), (max-height: 780px) {
+  .cooking-screen {
+    padding: 14px 22px 16px;
+    gap: 12px;
+  }
+  .cooking-topbar {
+    height: 54px;
+  }
+  .cooking-main-card {
+    padding: 24px 28px;
+    gap: 12px;
+  }
+  .cooking-main-card__title {
+    font-size: 42px;
+  }
+  .cooking-main-card__instruction {
+    font-size: 24px;
+  }
+  .cooking-tile {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .cooking-tile__number {
+    font-size: 44px;
+  }
+  .cooking-tile__unit {
+    font-size: 22px;
+  }
+  .cooking-tile__label {
+    font-size: 18px;
+  }
+  .cooking-aside {
+    width: 268px;
+    gap: 12px;
+  }
+  .cooking-timer-card {
+    padding: 14px;
+    gap: 8px;
+  }
+  .cooking-timer-ring {
+    width: 144px;
+    height: 144px;
+  }
+  .cooking-timer-ring__svg {
+    width: 144px;
+    height: 144px;
+  }
+  .cooking-timer-ring__clock {
+    font-size: 40px;
+  }
+  .cooking-timer-card__btn {
+    width: 56px;
+    height: 56px;
+  }
+  .cooking-tip-card {
+    padding: 16px 18px;
+  }
+  .cooking-tip-card__art {
+    height: 156px;
+  }
+  .cooking-footer {
+    height: 92px;
+  }
+  .cooking-nav-btn {
+    width: 220px;
+    height: 74px;
+    font-size: 24px;
+  }
+}
