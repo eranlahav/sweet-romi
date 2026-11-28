@@ -188,7 +188,11 @@ export function WeeklyJourneyScreen({
         <GlassCard className="journey-detail-card">
           <img
             src={noaLaugh}
-            alt="שף אמילי"
+            alt=""
+            aria-hidden="true"
+            width={180}
+            height={200}
+            loading="lazy"
             className="journey-detail-card__art"
           />
 

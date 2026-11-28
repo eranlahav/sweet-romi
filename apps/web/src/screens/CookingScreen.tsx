@@ -274,6 +274,9 @@ export function CookingScreen({
               src={noaWhisk}
               alt=""
               aria-hidden="true"
+              width={160}
+              height={190}
+              loading="lazy"
               className="cooking-tip-card__art"
             />
           </section>

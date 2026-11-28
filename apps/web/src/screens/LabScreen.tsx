@@ -149,6 +149,9 @@ export function LabScreen({
                 <img
                   src={photoUrl}
                   alt="צילום הדונאטס של רומי"
+                  width={440}
+                  height={300}
+                  loading="lazy"
                   className="lab-photo-media__img"
                 />
               ) : (
@@ -288,7 +291,11 @@ export function LabScreen({
           <section className="lab-mentor-card">
             <img
               src={noaTaste}
-              alt="שף אמילי טועמת"
+              alt=""
+              aria-hidden="true"
+              width={180}
+              height={200}
+              loading="lazy"
               className="lab-mentor-card__art"
             />
             <p className="lab-mentor-card__quote">
