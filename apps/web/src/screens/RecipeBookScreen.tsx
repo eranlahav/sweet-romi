@@ -133,6 +133,9 @@ export function RecipeBookScreen({
             src={noaBook}
             alt=""
             aria-hidden="true"
+            width={224}
+            height={224}
+            loading="lazy"
             className="recipes-list-card__art"
           />
         </GlassCard>
