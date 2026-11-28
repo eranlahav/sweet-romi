@@ -140,9 +140,14 @@ export const SEED_DONUT_VERSION_V1: RecipeVersion = {
     {
       id: "s1",
       order: 1,
+      kicker: "שוקלים",
       title: "שקילת מצרכים יבשים",
       instruction: "שוקלים לקערת המיקסר 250 גרם קמח, 4 גרם שמרים יבשים ו-30 גרם סוכר ומערבבים קלות.",
       highlightedAmount: "250 גרם קמח · 4 גרם שמרים",
+      highlightedAmounts: [
+        { ingredientId: "i1", amount: 250, unit: "גרם", label: "קמח לבן" },
+        { ingredientId: "i2", amount: 4, unit: "גרם", label: "שמרים יבשים" },
+      ],
       activeMinutes: 5,
       passiveMinutes: 0,
       adultRequired: false,
@@ -153,9 +158,14 @@ export const SEED_DONUT_VERSION_V1: RecipeVersion = {
     {
       id: "s2",
       order: 2,
+      kicker: "לשים",
       title: "לישת הבצק במיקסר",
       instruction: "מוסיפים 110 מ״ל חלב פושר וביצה, לשים עם וו לישה 5 דקות, מוסיפים 35 גרם חמאה רכה ומלח ולשים עוד 5 דקות.",
       highlightedAmount: "110 מ״ל חלב · 35 גרם חמאה",
+      highlightedAmounts: [
+        { ingredientId: "i4", amount: 110, unit: "מ״ל", label: "חלב פושר" },
+        { ingredientId: "i6", amount: 35, unit: "גרם", label: "חמאה רכה" },
+      ],
       activeMinutes: 10,
       passiveMinutes: 0,
       timerSeconds: 300,
@@ -167,9 +177,13 @@ export const SEED_DONUT_VERSION_V1: RecipeVersion = {
     {
       id: "s3",
       order: 3,
+      kicker: "מתפיחים",
       title: "התפחה ראשונה",
       instruction: "מכסים את הקערה במגבת נקייה ומתפיחים במקום חמים 60 דקות עד להכפלת הנפח.",
       highlightedAmount: "60 דקות התפחה",
+      highlightedAmounts: [
+        { ingredientId: "proof-1", amount: 60, unit: "דקות", label: "התפחה ראשונה" },
+      ],
       activeMinutes: 2,
       passiveMinutes: 60,
       timerSeconds: 3600,
@@ -180,9 +194,14 @@ export const SEED_DONUT_VERSION_V1: RecipeVersion = {
     {
       id: "s4",
       order: 4,
+      kicker: "קורצים",
       title: "רידוד, קריצה והתפחה שנייה",
       instruction: "מרדדים לעובי 1.5 ס״מ, קורצים 6 דונאטס על ריבועי נייר אפייה ומתפיחים 35 דקות.",
       highlightedAmount: "6 דונאטס · 35 דקות",
+      highlightedAmounts: [
+        { ingredientId: "yield", amount: 6, unit: "דונאטס", label: "כמות" },
+        { ingredientId: "proof-2", amount: 35, unit: "דקות", label: "התפחה שנייה" },
+      ],
       activeMinutes: 10,
       passiveMinutes: 35,
       timerSeconds: 2100,
@@ -193,9 +212,14 @@ export const SEED_DONUT_VERSION_V1: RecipeVersion = {
     {
       id: "s5",
       order: 5,
+      kicker: "עם הורה בלבד",
       title: "טיגון עמוק (עם הורה בלבד)",
       instruction: "ההורה מחמם שמן ל-170°C ומטגן כל דונאט כ-1.5 דקות מכל צד עד להזהבה יפה. מעבירים לנייר סופג.",
       highlightedAmount: "170°C · 1.5 דקות מכל צד",
+      highlightedAmounts: [
+        { ingredientId: "oil-temp", amount: 170, unit: "°C", label: "חום השמן" },
+        { ingredientId: "fry-time", amount: 1.5, unit: "דקות", label: "מכל צד" },
+      ],
       activeMinutes: 15,
       passiveMinutes: 10,
       timerSeconds: 90,
