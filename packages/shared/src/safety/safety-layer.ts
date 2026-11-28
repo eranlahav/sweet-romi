@@ -161,6 +161,24 @@ export function scaleRecipeVersion(
     return { ...ing, amount: nextAmount };
   });
 
+  const scaledIngredientsById = new Map(scaledIngredients.map((ing) => [ing.id, ing]));
+
+  const scaledSteps: RecipeStep[] = version.steps.map((step) => {
+    if (!step.highlightedAmounts) return step;
+    const nextHighlighted = step.highlightedAmounts.map((ha) => {
+      if (ha.ingredientId === "yield") {
+        return { ...ha, amount: targetYield };
+      }
+      const matchedIngredient = scaledIngredientsById.get(ha.ingredientId);
+      if (matchedIngredient) {
+        return { ...ha, amount: matchedIngredient.amount, unit: matchedIngredient.unit };
+      }
+      // Fixed non-ingredient parameters (oil temp 170°C, fry time 1.5 min, proof time) stay unchanged
+      return ha;
+    });
+    return { ...step, highlightedAmounts: nextHighlighted };
+  });
+
   return {
     ...version,
     id: `${version.id}-y${targetYield}`,
@@ -169,6 +187,7 @@ export function scaleRecipeVersion(
     cookedAt: null,
     parentVersionId: version.id,
     ingredients: scaledIngredients,
+    steps: scaledSteps,
   };
 }
 
