@@ -20,7 +20,16 @@ export interface GeminiLiveCallbacks {
 }
 
 export const DEFAULT_GEMINI_LIVE_MODEL =
-  process.env.LIVE_MODEL_ID ?? "gemini-3.8-live";
+  process.env.LIVE_MODEL_ID ??
+  (process.env.VERTEX_PROJECT || process.env.GOOGLE_CLOUD_PROJECT
+    ? "gemini-live-2.5-flash-native-audio"
+    : "gemini-3.8-live");
+
+export interface GeminiLiveAuthConfig {
+  vertexProject?: string;
+  vertexLocation?: string;
+  apiKey?: string;
+}
 
 export function buildChefEmilySystemInstruction(ctx: GeminiLiveContext): string {
   const stepLine = ctx.stepTitle
@@ -71,7 +80,7 @@ export class GeminiLiveRelaySession {
   readonly modelId: string;
 
   constructor(
-    private readonly apiKey: string,
+    private readonly auth: GeminiLiveAuthConfig,
     private readonly callbacks: GeminiLiveCallbacks,
     modelId = DEFAULT_GEMINI_LIVE_MODEL,
   ) {
@@ -80,10 +89,16 @@ export class GeminiLiveRelaySession {
 
   async connect(ctx: GeminiLiveContext): Promise<void> {
     if (this.closed) return;
-    const ai = new GoogleGenAI({
-      apiKey: this.apiKey,
-      httpOptions: { apiVersion: "v1alpha" },
-    });
+    const ai = this.auth.vertexProject
+      ? new GoogleGenAI({
+          vertexai: true,
+          project: this.auth.vertexProject,
+          location: this.auth.vertexLocation ?? "us-central1",
+        })
+      : new GoogleGenAI({
+          apiKey: this.auth.apiKey,
+          httpOptions: { apiVersion: "v1alpha" },
+        });
 
     try {
       this.session = await ai.live.connect({

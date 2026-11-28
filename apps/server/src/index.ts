@@ -36,8 +36,14 @@ const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
 await app.register(websocket);
 
+const vertexProject = (
+  process.env.VERTEX_PROJECT ??
+  process.env.GOOGLE_CLOUD_PROJECT ??
+  ""
+).trim();
+const vertexLocation = (process.env.VERTEX_LOCATION ?? "us-central1").trim();
 const geminiApiKey = process.env.GEMINI_API_KEY?.trim() || "";
-const hasGeminiLive = geminiApiKey.length > 0;
+const hasGeminiLive = vertexProject.length > 0 || geminiApiKey.length > 0;
 const aiProvider = new MockAIProvider();
 
 // Local dev-only in-memory state (replaced by Firestore Admin SDK in Sprint 1)
@@ -53,9 +59,9 @@ const usageState = {
 
 app.get("/health", async () => ({
   status: "ok",
-  provider: hasGeminiLive ? "gemini-live" : aiProvider.id,
+  provider: vertexProject ? "vertex-gemini-live" : hasGeminiLive ? "gemini-live" : aiProvider.id,
   modelId: hasGeminiLive ? DEFAULT_GEMINI_LIVE_MODEL : aiProvider.modelId,
-  region: process.env.LIVE_REGION ?? aiProvider.region,
+  region: vertexProject ? vertexLocation : process.env.LIVE_REGION ?? aiProvider.region,
   geminiLiveConfigured: hasGeminiLive,
   timestamp: new Date().toISOString(),
 }));
@@ -225,19 +231,24 @@ app.get("/ws/voice", { websocket: true }, (socket) => {
         }
 
         closeLive();
-        const relay = new GeminiLiveRelaySession(geminiApiKey, {
-          onReady: (modelId) => sendJson({ type: "live_ready", modelId, mode: "gemini-live" }),
-          onAudioChunk: (data, mimeType) =>
-            sendJson({ type: "live_audio_out", data, mimeType }),
-          onInputTranscript: (text) => sendJson({ type: "live_transcript_in", text }),
-          onOutputTranscript: (text) => sendJson({ type: "live_transcript_out", text }),
-          onTurnComplete: () => sendJson({ type: "live_turn_complete" }),
-          onInterrupted: () => sendJson({ type: "live_interrupted" }),
-          onError: (code, messageHe) => sendJson({ type: "live_error", code, messageHe }),
-          onClose: () => {
-            if (liveSession === relay) liveSession = null;
+        const relay = new GeminiLiveRelaySession(
+          vertexProject
+            ? { vertexProject, vertexLocation }
+            : { apiKey: geminiApiKey },
+          {
+            onReady: (modelId) => sendJson({ type: "live_ready", modelId, mode: "gemini-live" }),
+            onAudioChunk: (data, mimeType) =>
+              sendJson({ type: "live_audio_out", data, mimeType }),
+            onInputTranscript: (text) => sendJson({ type: "live_transcript_in", text }),
+            onOutputTranscript: (text) => sendJson({ type: "live_transcript_out", text }),
+            onTurnComplete: () => sendJson({ type: "live_turn_complete" }),
+            onInterrupted: () => sendJson({ type: "live_interrupted" }),
+            onError: (code, messageHe) => sendJson({ type: "live_error", code, messageHe }),
+            onClose: () => {
+              if (liveSession === relay) liveSession = null;
+            },
           },
-        });
+        );
         liveSession = relay;
         await relay.connect({
           recipeTitle: msg.recipeTitle ?? SEED_DONUT_RECIPE.title,
