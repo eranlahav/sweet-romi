@@ -15,13 +15,18 @@ export function SegmentProgress({
   tone?: "berry" | "amber";
 }) {
   return (
-    <div className="segment-progress" aria-hidden="true">
+    <div
+      className="segment-progress"
+      role="img"
+      aria-label={`שלב ${currentIndex + 1} מתוך ${total}`}
+    >
       {Array.from({ length: total }).map((_, idx) => {
         const state =
           idx < currentIndex ? "done" : idx === currentIndex ? "current" : "future";
         return (
           <span
             key={idx}
+            aria-hidden="true"
             className={`segment-progress__bar segment-progress__bar--${state} ${
               state === "current" && tone === "amber" ? "segment-progress__bar--amber" : ""
             }`}

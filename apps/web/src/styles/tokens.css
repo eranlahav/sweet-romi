@@ -344,24 +344,26 @@ body {
 }
 
 .mentor-dock-v2--idle {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.86);
   border: 1.5px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 14px 34px rgba(125, 31, 66, 0.14);
 }
 .mentor-dock-v2--listening {
-  background: var(--color-berry-soft);
-  border: 3px solid var(--color-berry);
-  box-shadow: 0 0 0 6px rgba(168, 50, 90, 0.18), 0 14px 34px rgba(168, 50, 90, 0.32);
+  background: #FEE2E2;
+  border: 3px solid #DC2626;
+  box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.2), 0 14px 34px rgba(220, 38, 38, 0.3);
 }
 .mentor-dock-v2--speaking {
-  background: var(--color-sage-soft);
-  border: 3px solid var(--color-sage-strong);
-  box-shadow: 0 14px 34px rgba(63, 106, 75, 0.22);
+  background: #DCFCE7;
+  border: 3px solid #16A34A;
+  box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.18), 0 14px 34px rgba(22, 163, 74, 0.25);
 }
 .mentor-dock-v2--paused {
-  background: var(--color-amber-soft);
-  border: 3px solid var(--color-amber);
-  box-shadow: 0 0 0 6px rgba(232, 150, 58, 0.18);
+  background: #E5E7EB;
+  border: 3px dashed #9CA3AF;
+  box-shadow: none;
+  opacity: 0.88;
+  cursor: not-allowed;
 }
 
 .mentor-dock-v2__avatar {

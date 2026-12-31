@@ -169,6 +169,9 @@ export function AdultGateView({
           <img
             src={noaPausedCalm}
             alt="שף אמילי מחכה"
+            width={200}
+            height={230}
+            loading="lazy"
             className="adult-gate-card__art"
           />
         </section>
