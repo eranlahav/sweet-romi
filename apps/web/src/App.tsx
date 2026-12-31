@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   scaleRecipeVersion,
+  SEED_DONUT_RECIPE,
   SEED_DONUT_VERSION_V1,
   SEED_SHOPPING_LIST,
   SEED_USER_PROFILE,
@@ -21,6 +22,7 @@ import {
 import { createNextDraftVersion } from "./screens/lab-helpers";
 import {
   detectDeviceCapabilities,
+  Pcm24kPlayer,
   playPreApprovedParentAlert,
   requestKitchenWakeLock,
   startMicWithAec,
@@ -150,7 +152,17 @@ export function App() {
 
   const micRef = useRef<MicSession | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const playerRef = useRef<Pcm24kPlayer | null>(null);
+  const liveReadyRef = useRef<boolean>(false);
+  const isSpeakingRef = useRef<boolean>(false);
   const usedV2KeysRef = useRef<Set<string>>(new Set());
+
+  if (!playerRef.current && typeof window !== "undefined") {
+    playerRef.current = new Pcm24kPlayer((speaking) => {
+      isSpeakingRef.current = speaking;
+      setIsSpeaking(speaking);
+    });
+  }
   const caps = useMemo(() => detectDeviceCapabilities(), []);
 
   const activeVersion = useMemo(
@@ -171,7 +183,7 @@ export function App() {
 
   const dockState = useDockState({
     voicePaused: isVoicePausedForStep,
-    isActuallyCapturing: micActive,
+    isActuallyCapturing: micActive && !isSpeaking,
     isPlaying: isSpeaking,
   });
 
@@ -205,13 +217,16 @@ export function App() {
       teardownVoiceForGate({
         micSession: micRef.current,
         stopTts: () => {
+          playerRef.current?.clear();
           setIsSpeaking(false);
           if ("speechSynthesis" in window) {
             window.speechSynthesis.cancel();
           }
         },
         closeVoiceWs: () => {
+          liveReadyRef.current = false;
           if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({ type: "live_stop" }));
             wsRef.current.close();
           }
         },
@@ -235,13 +250,66 @@ export function App() {
   function stopMic() {
     micRef.current?.stop();
     micRef.current = null;
+    playerRef.current?.clear();
+    isSpeakingRef.current = false;
+    liveReadyRef.current = false;
     setMicActive(false);
+    setIsSpeaking(false);
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: "live_stop" }));
+    }
   }
 
   async function startMic() {
+    // Unlock 24kHz audio output inside the user's tap gesture (required on iPadOS Safari)
+    playerRef.current?.unlock();
+
+    const ws = connectVoiceWs();
+    const sendStart = () => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({
+            type: "live_start",
+            recipeTitle: SEED_DONUT_RECIPE.title,
+            yieldCount: activeVersion.yieldCount,
+            stepIndex: cookState.stepIndex,
+            stepTitle: currentStep?.title,
+            stepInstruction: currentStep?.instruction,
+            isHazardousStep: isVoicePausedForStep,
+          }),
+        );
+      }
+    };
+    if (ws.readyState === WebSocket.OPEN) {
+      sendStart();
+    } else {
+      ws.addEventListener("open", sendStart, { once: true });
+    }
+
     const result = await attemptStartMicCapture({
       voicePaused: isVoicePausedForStep,
-      startCapture: () => startMicWithAec((level) => setRms(level)),
+      startCapture: () =>
+        startMicWithAec(
+          (level) => setRms(level),
+          (base64Pcm16k) => {
+            // Half-duplex echo guard: do not stream mic audio while Chef Emily is speaking
+            if (isSpeakingRef.current) return;
+            if (
+              liveReadyRef.current &&
+              wsRef.current &&
+              wsRef.current.readyState === WebSocket.OPEN
+            ) {
+              wsRef.current.send(
+                JSON.stringify({
+                  type: "live_audio",
+                  data: base64Pcm16k,
+                  stepIndex: cookState.stepIndex,
+                  isHazardousStep: isVoicePausedForStep,
+                }),
+              );
+            }
+          },
+        ),
     });
     if (!result.ok) {
       showToast(result.toastHe);
@@ -253,15 +321,17 @@ export function App() {
   }
 
   async function toggleMic() {
-    if (micActive) {
+    if (micActive || isSpeaking) {
       stopMic();
       return;
     }
     await startMic();
   }
 
-  function connectVoiceWs() {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+  function connectVoiceWs(): WebSocket {
+    if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
+      return wsRef.current;
+    }
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${window.location.host}/ws/voice`);
     wsRef.current = ws;
@@ -271,19 +341,52 @@ export function App() {
       setWsLog((prev) => ["חיבור WebSocket נפתח מול השרת.", ...prev]);
     };
     ws.onclose = () => {
+      liveReadyRef.current = false;
+      micRef.current?.stop();
+      micRef.current = null;
+      playerRef.current?.clear();
+      isSpeakingRef.current = false;
+      setMicActive(false);
+      setIsSpeaking(false);
       setWsStatus("disconnected");
       setWsLog((prev) => ["חיבור WebSocket נסגר.", ...prev]);
     };
     ws.onmessage = (ev) => {
       const data = JSON.parse(String(ev.data)) as {
         type: string;
+        data?: string;
+        text?: string;
+        modelId?: string;
         replyTextHe?: string;
         ttfaMs?: number;
         voiceBlockedForSafety?: boolean;
         messageHe?: string;
         resumptionHandle?: string;
       };
-      if (data.type === "voice_reply" && data.replyTextHe) {
+      if (data.type === "live_ready") {
+        liveReadyRef.current = true;
+        setWsLog((prev) => [`שף אמילי מחוברת (${data.modelId ?? "live"}).`, ...prev]);
+      } else if (data.type === "live_audio_out" && data.data) {
+        playerRef.current?.enqueue(data.data);
+      } else if (data.type === "live_transcript_out" && data.text) {
+        setLastMentorReply((prev) =>
+          prev && prev.length < 180 && !prev.startsWith("שלום") ? `${prev}${data.text}` : data.text!,
+        );
+      } else if (data.type === "live_transcript_in" && data.text) {
+        setLastMentorReply("");
+        setWsLog((prev) => [`רומי: ${data.text}`, ...prev]);
+      } else if (data.type === "live_interrupted") {
+        playerRef.current?.clear();
+      } else if (data.type === "live_error" && data.messageHe) {
+        stopMic();
+        showToast(data.messageHe);
+        setWsLog((prev) => [data.messageHe!, ...prev]);
+      } else if (data.type === "live_blocked_safety" && data.messageHe) {
+        liveReadyRef.current = false;
+        playerRef.current?.clear();
+        stopMic();
+        showToast(data.messageHe);
+      } else if (data.type === "voice_reply" && data.replyTextHe) {
         setLastMentorReply(data.replyTextHe);
         setLastTtfaMs(data.ttfaMs ?? null);
         setIsSpeaking(true);
@@ -299,6 +402,7 @@ export function App() {
         setWsLog((prev) => [data.messageHe!, ...prev]);
       }
     };
+    return ws;
   }
 
   function sendVoiceTurn(text: string) {
@@ -468,9 +572,7 @@ export function App() {
 
   const dockProps = {
     state: dockState,
-    mode: screen === "cooking" ? ("tap" as const) : ("push-to-talk" as const),
-    onPressStart: () => void startMic(),
-    onPressEnd: stopMic,
+    mode: "tap" as const,
     onTap: () => void toggleMic(),
     rms,
   };

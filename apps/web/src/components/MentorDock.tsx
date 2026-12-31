@@ -26,30 +26,30 @@ const STATE_META: Record<
   idle: {
     img: noaIdle,
     sub: "שף אמילי",
-    label: "לחצי ודברי",
+    label: "לחצי לדבר",
     subColor: "#7A5A4E",
     labelColor: "#3B2219",
   },
   listening: {
     img: noaListening,
-    sub: "אמילי מקשיבה",
-    label: "המיקרופון פעיל",
-    subColor: "#7D1F42",
-    labelColor: "#7D1F42",
+    sub: "מאזינה עכשיו",
+    label: "לחצי לעצור",
+    subColor: "#B91C1C",
+    labelColor: "#991B1B",
   },
   speaking: {
     img: noaSpeaking,
-    sub: "שף אמילי",
-    label: "אמילי מדברת",
-    subColor: "#2F5A33",
-    labelColor: "#24402E",
+    sub: "אמילי עונה",
+    label: "לחצי לעצור",
+    subColor: "#15803D",
+    labelColor: "#166534",
   },
   paused: {
     img: noaPaused,
     sub: "המיקרופון כבוי",
     label: "מושהה לבטיחות",
-    subColor: "#7A3E00",
-    labelColor: "#7A3E00",
+    subColor: "#4B5563",
+    labelColor: "#374151",
   },
 };
 
@@ -66,7 +66,7 @@ const AVATAR_SIZE: Record<DockLayout, number> = {
 export function MentorDock({
   state,
   layout,
-  mode = "push-to-talk",
+  mode = "tap",
   onPressStart,
   onPressEnd,
   onTap,
@@ -145,7 +145,8 @@ export function MentorDock({
         data-state={state}
         data-layout={layout}
         aria-label={`שף אמילי: ${meta.label}`}
-        aria-pressed={state === "listening" ? true : undefined}
+        aria-pressed={state === "listening" || state === "speaking"}
+        aria-disabled={state === "paused" ? true : undefined}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
@@ -182,8 +183,8 @@ export function MentorDock({
                   cy="56"
                   r="52"
                   fill="none"
-                  stroke="#A8325A"
-                  strokeWidth="3"
+                  stroke="#DC2626"
+                  strokeWidth="3.5"
                   className="mentor-dock-v2__pulse mentor-dock-v2__pulse--1"
                 />
                 <circle
@@ -191,12 +192,12 @@ export function MentorDock({
                   cy="56"
                   r="52"
                   fill="none"
-                  stroke="#A8325A"
-                  strokeWidth="3"
+                  stroke="#DC2626"
+                  strokeWidth="3.5"
                   className="mentor-dock-v2__pulse mentor-dock-v2__pulse--2"
                 />
-                <circle cx="56" cy="56" r="52" fill="none" stroke="#A8325A" strokeWidth="8" />
-                <circle cx="94" cy="94" r="17" fill="#A8325A" stroke="#fff" strokeWidth="3" />
+                <circle cx="56" cy="56" r="52" fill="none" stroke="#DC2626" strokeWidth="8" />
+                <circle cx="94" cy="94" r="17" fill="#DC2626" stroke="#fff" strokeWidth="3" />
                 <g
                   transform="translate(94 94)"
                   stroke="#fff"
@@ -212,8 +213,8 @@ export function MentorDock({
 
             {state === "speaking" && (
               <>
-                <circle cx="56" cy="56" r="52" fill="none" stroke="#5E8F57" strokeWidth="6" />
-                <circle cx="94" cy="94" r="16" fill="#5E8F57" stroke="#fff" strokeWidth="3" />
+                <circle cx="56" cy="56" r="52" fill="none" stroke="#16A34A" strokeWidth="7" />
+                <circle cx="94" cy="94" r="16" fill="#16A34A" stroke="#fff" strokeWidth="3" />
                 <g
                   transform="translate(94 94)"
                   stroke="#fff"
@@ -235,14 +236,14 @@ export function MentorDock({
                   cy="56"
                   r="52"
                   fill="none"
-                  stroke="#E8963A"
+                  stroke="#9CA3AF"
                   strokeWidth="7"
                   strokeDasharray="14 8"
                 />
-                <circle cx="94" cy="94" r="17" fill="#E8963A" stroke="#fff" strokeWidth="3" />
+                <circle cx="94" cy="94" r="17" fill="#9CA3AF" stroke="#fff" strokeWidth="3" />
                 <g
                   transform="translate(94 94)"
-                  stroke="#3B2219"
+                  stroke="#FFFFFF"
                   strokeWidth="2.6"
                   fill="none"
                   strokeLinecap="round"
@@ -285,7 +286,7 @@ export function MentorDock({
                       width="6"
                       height={h}
                       rx="3"
-                      fill="#5E8F57"
+                      fill="#16A34A"
                       className={
                         eqHeights ? undefined : `mentor-dock-v2__eq-bar mentor-dock-v2__eq-bar--${idx + 1}`
                       }
