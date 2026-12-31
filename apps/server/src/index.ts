@@ -30,10 +30,30 @@ import {
 } from "./providers/gemini-live-relay.js";
 import { createParentPinSecret, verifyParentPin } from "./auth/pin-guard.js";
 import { checkVoiceUsageLimit } from "./billing/usage-guard.js";
+import {
+  isAllowedBrowserOrigin,
+  loadServerSecurityConfig,
+} from "./config.js";
+
+const serverConfig = loadServerSecurityConfig();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = Fastify({ logger: true });
-await app.register(cors, { origin: true });
+if (serverConfig.parentPinSource === "local-dev-default") {
+  app.log.warn(
+    "PARENT_PIN is unset; using the local development fallback. Set PARENT_PIN before deploying.",
+  );
+}
+await app.register(cors, {
+  delegator: (req, callback) => {
+    const allowed = isAllowedBrowserOrigin(
+      req.headers.origin,
+      serverConfig.corsOrigins,
+      req.headers.host,
+    );
+    callback(null, { origin: allowed });
+  },
+});
 await app.register(websocket);
 
 const vertexProject = (
@@ -47,7 +67,7 @@ const hasGeminiLive = vertexProject.length > 0 || geminiApiKey.length > 0;
 const aiProvider = new MockAIProvider();
 
 // Local dev-only in-memory state (replaced by Firestore Admin SDK in Sprint 1)
-let parentSecret = createParentPinSecret(process.env.DEV_PARENT_PIN ?? "1234");
+let parentSecret = createParentPinSecret(serverConfig.parentPin);
 const idempotencyStore = new Set<string>();
 const usageState = {
   usedMinutesToday: 0,
@@ -137,212 +157,239 @@ app.post("/api/tools/feedback", async (req, reply) => {
 });
 
 // WebSocket Voice Relay: real Gemini Live API when GEMINI_API_KEY is set, with P0 safety enforcement
-app.get("/ws/voice", { websocket: true }, (socket) => {
-  const sessionId = `sess-${Date.now()}`;
-  let liveSession: GeminiLiveRelaySession | null = null;
-
-  const closeLive = () => {
-    liveSession?.close();
-    liveSession = null;
-  };
-
-  const sendJson = (payload: Record<string, unknown>) => {
-    if (socket.readyState === 1) {
-      socket.send(JSON.stringify(payload));
-    }
-  };
-
-  sendJson({
-    type: "connected",
-    sessionId,
-    provider: hasGeminiLive ? "gemini-live" : aiProvider.id,
-    modelId: hasGeminiLive ? DEFAULT_GEMINI_LIVE_MODEL : aiProvider.modelId,
-    usage: checkVoiceUsageLimit(usageState),
-  });
-
-  socket.on("close", () => {
-    closeLive();
-  });
-
-  socket.on("message", async (raw: Buffer) => {
-    try {
-      const msg = JSON.parse(raw.toString("utf-8")) as {
-        type: string;
-        utteranceText?: string;
-        text?: string;
-        data?: string;
-        stepIndex?: number;
-        stepTitle?: string;
-        stepInstruction?: string;
-        recipeTitle?: string;
-        yieldCount?: number;
-        adultConfirmed?: boolean;
-        isHazardousStep?: boolean;
-        resumptionHandle?: string;
-      };
-
-      // P0 safety check: NEVER allow live voice on hazardous/adultRequired steps (HANDOFF §8.2)
-      const step =
-        typeof msg.stepIndex === "number"
-          ? SEED_DONUT_VERSION_V1.steps[msg.stepIndex]
-          : undefined;
-      const stepIsHazardous =
-        Boolean(msg.isHazardousStep) ||
-        Boolean(step?.adultRequired) ||
-        Boolean(
-          step &&
-            step.hazardType !== "none" &&
-            SEED_USER_PROFILE.safetyConfig.requireAdultForHazardTypes.includes(
-              step.hazardType,
-            ),
-        );
-
-      if (msg.type === "live_stop") {
-        closeLive();
-        return;
+app.get(
+  "/ws/voice",
+  {
+    websocket: true,
+    preValidation: async (req, reply) => {
+      if (
+        !isAllowedBrowserOrigin(
+          req.headers.origin,
+          serverConfig.corsOrigins,
+          req.headers.host,
+        )
+      ) {
+        return reply.code(403).send({ error: "Forbidden" });
       }
+    },
+  },
+  (socket, req) => {
+    if (
+      !isAllowedBrowserOrigin(
+        req.headers.origin,
+        serverConfig.corsOrigins,
+        req.headers.host,
+      )
+    ) {
+      socket.close();
+      return;
+    }
 
-      if (msg.type === "live_start") {
-        if (stepIsHazardous) {
+    const sessionId = `sess-${Date.now()}`;
+    let liveSession: GeminiLiveRelaySession | null = null;
+
+    const closeLive = () => {
+      liveSession?.close();
+      liveSession = null;
+    };
+
+    const sendJson = (payload: Record<string, unknown>) => {
+      if (socket.readyState === 1) {
+        socket.send(JSON.stringify(payload));
+      }
+    };
+
+    sendJson({
+      type: "connected",
+      sessionId,
+      provider: hasGeminiLive ? "gemini-live" : aiProvider.id,
+      modelId: hasGeminiLive ? DEFAULT_GEMINI_LIVE_MODEL : aiProvider.modelId,
+      usage: checkVoiceUsageLimit(usageState),
+    });
+
+    socket.on("close", () => {
+      closeLive();
+    });
+
+    socket.on("message", async (raw: Buffer) => {
+      try {
+        const msg = JSON.parse(raw.toString("utf-8")) as {
+          type: string;
+          utteranceText?: string;
+          text?: string;
+          data?: string;
+          stepIndex?: number;
+          stepTitle?: string;
+          stepInstruction?: string;
+          recipeTitle?: string;
+          yieldCount?: number;
+          adultConfirmed?: boolean;
+          isHazardousStep?: boolean;
+          resumptionHandle?: string;
+        };
+
+        // P0 safety check: NEVER allow live voice on hazardous/adultRequired steps (HANDOFF §8.2)
+        const step =
+          typeof msg.stepIndex === "number"
+            ? SEED_DONUT_VERSION_V1.steps[msg.stepIndex]
+            : undefined;
+        const stepIsHazardous =
+          Boolean(msg.isHazardousStep) ||
+          Boolean(step?.adultRequired) ||
+          Boolean(
+            step &&
+              step.hazardType !== "none" &&
+              SEED_USER_PROFILE.safetyConfig.requireAdultForHazardTypes.includes(
+                step.hazardType,
+              ),
+          );
+
+        if (msg.type === "live_stop") {
           closeLive();
-          sendJson({
-            type: "live_blocked_safety",
-            messageHe: "ההדרכה הקולית מושהית לבטיחות בשלב הזה. עובדים יחד עם הורה.",
-          });
           return;
         }
 
-        const usageCheck = checkVoiceUsageLimit(usageState);
-        if (!usageCheck.allowNewSession) {
-          sendJson({
-            type: "usage_limit_handoff",
-            replyTextHe: usageCheck.gracefulHandoffMessageHe,
-          });
-          return;
-        }
+        if (msg.type === "live_start") {
+          if (stepIsHazardous) {
+            closeLive();
+            sendJson({
+              type: "live_blocked_safety",
+              messageHe: "ההדרכה הקולית מושהית לבטיחות בשלב הזה. עובדים יחד עם הורה.",
+            });
+            return;
+          }
 
-        if (!hasGeminiLive) {
-          sendJson({
-            type: "live_ready",
-            modelId: aiProvider.modelId,
-            mode: "mock",
-          });
-          return;
-        }
+          const usageCheck = checkVoiceUsageLimit(usageState);
+          if (!usageCheck.allowNewSession) {
+            sendJson({
+              type: "usage_limit_handoff",
+              replyTextHe: usageCheck.gracefulHandoffMessageHe,
+            });
+            return;
+          }
 
-        closeLive();
-        const relay = new GeminiLiveRelaySession(
-          vertexProject
-            ? { vertexProject, vertexLocation }
-            : { apiKey: geminiApiKey },
-          {
-            onReady: (modelId) => sendJson({ type: "live_ready", modelId, mode: "gemini-live" }),
-            onAudioChunk: (data, mimeType) =>
-              sendJson({ type: "live_audio_out", data, mimeType }),
-            onInputTranscript: (text) => sendJson({ type: "live_transcript_in", text }),
-            onOutputTranscript: (text) => sendJson({ type: "live_transcript_out", text }),
-            onTurnComplete: () => sendJson({ type: "live_turn_complete" }),
-            onInterrupted: () => sendJson({ type: "live_interrupted" }),
-            onError: (code, messageHe) => sendJson({ type: "live_error", code, messageHe }),
-            onClose: () => {
-              if (liveSession === relay) liveSession = null;
+          if (!hasGeminiLive) {
+            sendJson({
+              type: "live_ready",
+              modelId: aiProvider.modelId,
+              mode: "mock",
+            });
+            return;
+          }
+
+          closeLive();
+          const relay = new GeminiLiveRelaySession(
+            vertexProject
+              ? { vertexProject, vertexLocation }
+              : { apiKey: geminiApiKey },
+            {
+              onReady: (modelId) => sendJson({ type: "live_ready", modelId, mode: "gemini-live" }),
+              onAudioChunk: (data, mimeType) =>
+                sendJson({ type: "live_audio_out", data, mimeType }),
+              onInputTranscript: (text) => sendJson({ type: "live_transcript_in", text }),
+              onOutputTranscript: (text) => sendJson({ type: "live_transcript_out", text }),
+              onTurnComplete: () => sendJson({ type: "live_turn_complete" }),
+              onInterrupted: () => sendJson({ type: "live_interrupted" }),
+              onError: (code, messageHe) => sendJson({ type: "live_error", code, messageHe }),
+              onClose: () => {
+                if (liveSession === relay) liveSession = null;
+              },
             },
-          },
-        );
-        liveSession = relay;
-        await relay.connect({
-          recipeTitle: msg.recipeTitle ?? SEED_DONUT_RECIPE.title,
-          yieldCount: msg.yieldCount ?? SEED_DONUT_VERSION_V1.yieldCount,
-          stepIndex: msg.stepIndex,
-          stepTitle: msg.stepTitle ?? step?.title,
-          stepInstruction: msg.stepInstruction ?? step?.instruction,
-        });
-        return;
-      }
-
-      if (msg.type === "live_audio") {
-        if (stepIsHazardous) {
-          closeLive();
-          return;
-        }
-        if (msg.data && liveSession) {
-          liveSession.sendAudioChunk(msg.data);
-        }
-        return;
-      }
-
-      if (msg.type === "live_audio_end") {
-        liveSession?.sendAudioStreamEnd();
-        return;
-      }
-
-      if (msg.type === "live_text") {
-        if (stepIsHazardous) {
-          closeLive();
-          sendJson({
-            type: "live_blocked_safety",
-            messageHe: "ההדרכה הקולית מושהית לבטיחות בשלב הזה.",
-          });
-          return;
-        }
-        if (msg.text && liveSession) {
-          liveSession.sendText(msg.text);
-        }
-        return;
-      }
-
-      if (msg.type === "simulate_go_away") {
-        sendJson({
-          type: "go_away",
-          timeLeftSec: 30,
-          resumptionHandle: `handle-${sessionId}-${Date.now()}`,
-          messageHe: "התקבלה התראת GoAway — מתבצע חיבור מחדש שקוף עם Session Resumption.",
-        });
-        return;
-      }
-
-      if (msg.type === "resume_session") {
-        sendJson({
-          type: "resumed",
-          resumptionHandle: msg.resumptionHandle ?? `handle-${sessionId}`,
-          messageHe: "החיבור חודש בהצלחה ללא אובדן שלב.",
-        });
-        return;
-      }
-
-      if (msg.type === "voice_turn") {
-        const usageCheck = checkVoiceUsageLimit(usageState);
-        if (!usageCheck.allowNewSession) {
-          sendJson({
-            type: "usage_limit_handoff",
-            replyTextHe: usageCheck.gracefulHandoffMessageHe,
+          );
+          liveSession = relay;
+          await relay.connect({
+            recipeTitle: msg.recipeTitle ?? SEED_DONUT_RECIPE.title,
+            yieldCount: msg.yieldCount ?? SEED_DONUT_VERSION_V1.yieldCount,
+            stepIndex: msg.stepIndex,
+            stepTitle: msg.stepTitle ?? step?.title,
+            stepInstruction: msg.stepInstruction ?? step?.instruction,
           });
           return;
         }
 
-        const safety = step
-          ? evaluateStepSafety({
-              step,
-              safetyConfig: SEED_USER_PROFILE.safetyConfig,
-              adultConfirmedByParent: Boolean(msg.adultConfirmed),
-            })
-          : { allowed: true, requireAdultGate: false };
+        if (msg.type === "live_audio") {
+          if (stepIsHazardous) {
+            closeLive();
+            return;
+          }
+          if (msg.data && liveSession) {
+            liveSession.sendAudioChunk(msg.data);
+          }
+          return;
+        }
 
-        const turn = await aiProvider.handleVoiceTurn({
-          sessionId,
-          utteranceText: msg.utteranceText ?? "",
-          currentStepTitle: step?.title,
-          adultConfirmed: Boolean(msg.adultConfirmed),
-          isHazardousStep: Boolean(safety.requireAdultGate),
-        });
+        if (msg.type === "live_audio_end") {
+          liveSession?.sendAudioStreamEnd();
+          return;
+        }
 
-        sendJson({ type: "voice_reply", ...turn });
+        if (msg.type === "live_text") {
+          if (stepIsHazardous) {
+            closeLive();
+            sendJson({
+              type: "live_blocked_safety",
+              messageHe: "ההדרכה הקולית מושהית לבטיחות בשלב הזה.",
+            });
+            return;
+          }
+          if (msg.text && liveSession) {
+            liveSession.sendText(msg.text);
+          }
+          return;
+        }
+
+        if (msg.type === "simulate_go_away") {
+          sendJson({
+            type: "go_away",
+            timeLeftSec: 30,
+            resumptionHandle: `handle-${sessionId}-${Date.now()}`,
+            messageHe: "התקבלה התראת GoAway — מתבצע חיבור מחדש שקוף עם Session Resumption.",
+          });
+          return;
+        }
+
+        if (msg.type === "resume_session") {
+          sendJson({
+            type: "resumed",
+            resumptionHandle: msg.resumptionHandle ?? `handle-${sessionId}`,
+            messageHe: "החיבור חודש בהצלחה ללא אובדן שלב.",
+          });
+          return;
+        }
+
+        if (msg.type === "voice_turn") {
+          const usageCheck = checkVoiceUsageLimit(usageState);
+          if (!usageCheck.allowNewSession) {
+            sendJson({
+              type: "usage_limit_handoff",
+              replyTextHe: usageCheck.gracefulHandoffMessageHe,
+            });
+            return;
+          }
+
+          const safety = step
+            ? evaluateStepSafety({
+                step,
+                safetyConfig: SEED_USER_PROFILE.safetyConfig,
+                adultConfirmedByParent: Boolean(msg.adultConfirmed),
+              })
+            : { allowed: true, requireAdultGate: false };
+
+          const turn = await aiProvider.handleVoiceTurn({
+            sessionId,
+            utteranceText: msg.utteranceText ?? "",
+            currentStepTitle: step?.title,
+            adultConfirmed: Boolean(msg.adultConfirmed),
+            isHazardousStep: Boolean(safety.requireAdultGate),
+          });
+
+          sendJson({ type: "voice_reply", ...turn });
+        }
+      } catch {
+        sendJson({ type: "error", message: "Invalid WS message" });
       }
-    } catch {
-      sendJson({ type: "error", message: "Invalid WS message" });
-    }
+    });
   });
-});
 
 // Serve built PWA static bundle in production / Cloud Run
 const webDistDir =

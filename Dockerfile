@@ -22,6 +22,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
 ENV WEB_DIST_DIR=/app/apps/web/dist
+# PARENT_PIN must be provided at runtime (Cloud Run secret or env). The server
+# refuses to start in production without it. Set CORS_ORIGINS only when the PWA
+# is served from a different origin than this container.
 
 RUN corepack enable && corepack prepare pnpm@10.12.4 --activate
 
