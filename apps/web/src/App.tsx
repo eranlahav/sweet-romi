@@ -12,7 +12,8 @@ import {
   SEED_WEEKLY_PROJECT,
   type RecipeVersion,
 } from "@sweet-romi/shared";
-import { MentorAvatar, type AvatarState } from "./components/MentorAvatar";
+import { MentorDock } from "./components/MentorDock";
+import { attemptStartMicCapture, useDockState } from "./components/dock-state";
 import {
   detectDeviceCapabilities,
   playPreApprovedParentAlert,
@@ -56,8 +57,9 @@ export function App() {
 
   // Audio / Stage 0 Spike state
   const [micActive, setMicActive] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [rms, setRms] = useState(0);
-  const [avatarState, setAvatarState] = useState<AvatarState>("idle");
+  const [micToast, setMicToast] = useState<string | null>(null);
   const [wakeLockNote, setWakeLockNote] = useState("לא מופעל");
   const [wsStatus, setWsStatus] = useState<"disconnected" | "connected">("disconnected");
   const [wsLog, setWsLog] = useState<string[]>([]);
@@ -110,20 +112,34 @@ export function App() {
     void fetch("/health").catch(() => {});
   }, []);
 
-  // P0 voice-channel safety: entering an unconfirmed hazardous step stops free-form mic + plays pre-approved alert!
+  const isVoicePausedForStep =
+    tab === "cook" &&
+    (Boolean(stepSafety.requireAdultGate) ||
+      currentStep.adultRequired ||
+      currentStep.hazardType === "deep_fry" ||
+      currentStep.hazardType === "hot_oil");
+
+  const dockState = useDockState({
+    voicePaused: isVoicePausedForStep,
+    isActuallyCapturing: micActive,
+    isPlaying: isSpeaking,
+  });
+
+  // P0 voice-channel safety: entering a hazardous step stops free-form mic + plays pre-approved alert!
   useEffect(() => {
-    if (tab === "cook" && stepSafety.requireAdultGate) {
+    if (isVoicePausedForStep) {
       if (micRef.current) {
         micRef.current.stop();
         micRef.current = null;
         setMicActive(false);
-        setAvatarState("idle");
       }
-      playPreApprovedParentAlert(
-        "עצירה לבטיחות! השלב הזה דורש הורה. קוראים לאמא או לאבא לפני שמתחילים.",
-      );
+      if (stepSafety.requireAdultGate) {
+        playPreApprovedParentAlert(
+          "עצירה לבטיחות! השלב הזה דורש הורה. קוראים לאמא או לאבא לפני שמתחילים.",
+        );
+      }
     }
-  }, [tab, cookState.stepIndex, stepSafety.requireAdultGate]);
+  }, [isVoicePausedForStep, cookState.stepIndex, stepSafety.requireAdultGate]);
 
   const remainingSec = cookState.timerEndsAtMs
     ? Math.max(0, Math.ceil((cookState.timerEndsAtMs - nowMs) / 1000))
@@ -135,26 +151,33 @@ export function App() {
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
+  function stopMic() {
+    micRef.current?.stop();
+    micRef.current = null;
+    setMicActive(false);
+  }
+
+  async function startMic() {
+    setMicToast(null);
+    const result = await attemptStartMicCapture({
+      voicePaused: isVoicePausedForStep,
+      startCapture: () => startMicWithAec((level) => setRms(level)),
+    });
+    if (!result.ok) {
+      setMicToast(result.toastHe);
+      setWsLog((prev) => [`${result.toastHe}`, ...prev]);
+      return;
+    }
+    micRef.current = result.session;
+    setMicActive(true);
+  }
+
   async function toggleMic() {
-    if (stepSafety.requireAdultGate && tab === "cook") {
-      playPreApprovedParentAlert("ההדרכה הקולית החופשית נעצרה בשלב זה. יש לקרוא להורה.");
-      return;
-    }
     if (micActive) {
-      micRef.current?.stop();
-      micRef.current = null;
-      setMicActive(false);
-      setAvatarState("idle");
+      stopMic();
       return;
     }
-    try {
-      const session = await startMicWithAec((level) => setRms(level));
-      micRef.current = session;
-      setMicActive(true);
-      setAvatarState("listening");
-    } catch (err) {
-      setWsLog((prev) => [`שגיאת מיקרופון: ${(err as Error).message}`, ...prev]);
-    }
+    await startMic();
   }
 
   function connectVoiceWs() {
@@ -185,8 +208,8 @@ export function App() {
       if (data.type === "voice_reply" && data.replyTextHe) {
         setLastMentorReply(data.replyTextHe);
         setLastTtfaMs(data.ttfaMs ?? null);
-        setAvatarState("speaking");
-        setTimeout(() => setAvatarState(micActive ? "listening" : "idle"), 1800);
+        setIsSpeaking(true);
+        setTimeout(() => setIsSpeaking(false), 1800);
         setWsLog((prev) => [
           `תשובת מנטורית (${data.ttfaMs ?? 0}ms${data.voiceBlockedForSafety ? " · נחסם לבטיחות!" : ""}): ${data.replyTextHe}`,
           ...prev,
@@ -676,23 +699,38 @@ export function App() {
         )}
       </main>
 
-      {/* Persistent Mentor Dock with clear active-microphone ring */}
-      <div className="mentor-dock" role="region" aria-label="המנטורית שלי">
-        <MentorAvatar state={avatarState} rms={rms} size={46} />
-        <div>
-          <div style={{ fontWeight: 800, fontSize: "0.92rem" }}>{SEED_MENTOR.name}</div>
-          <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-            {micActive ? "מקשיבה לך..." : "לחיצה לדיבור (Push-to-Talk)"}
+      {/* Persistent MentorDock v2 */}
+      <div
+        role="region"
+        aria-label="המנטורית שלי"
+        style={{ position: "fixed", bottom: 18, insetInlineStart: 18, zIndex: 40 }}
+      >
+        {micToast && (
+          <div
+            role="status"
+            style={{
+              marginBottom: 8,
+              padding: "6px 12px",
+              borderRadius: 999,
+              background: "var(--color-chocolate)",
+              color: "#fff",
+              fontSize: 13,
+              fontWeight: 600,
+              textAlign: "center",
+            }}
+          >
+            {micToast}
           </div>
-        </div>
-        <span className={`mic-ring ${micActive ? "active" : ""}`} title="חיווי מיקרופון" />
-        <button
-          className="btn btn-primary"
-          style={{ minHeight: 42, padding: "6px 14px", fontSize: "0.9rem" }}
-          onClick={toggleMic}
-        >
-          {micActive ? "עצרי" : "דברי איתי"}
-        </button>
+        )}
+        <MentorDock
+          state={dockState}
+          layout="pill"
+          mode={tab === "cook" ? "tap" : "push-to-talk"}
+          onPressStart={() => void startMic()}
+          onPressEnd={stopMic}
+          onTap={() => void toggleMic()}
+          rms={rms}
+        />
       </div>
     </div>
   );

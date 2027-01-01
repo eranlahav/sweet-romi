@@ -11,12 +11,18 @@ import "@fontsource/rubik/latin-500.css";
 import "./styles/tokens.css";
 import { App } from "./App";
 import { KitchenSink } from "./dev/KitchenSink";
+import { MentorDockShowcase } from "./dev/MentorDockShowcase";
 
-const isKitchenSink =
-  import.meta.env.DEV && window.location.pathname === "/dev/kitchen-sink";
+const pathname = window.location.pathname;
+const RootView =
+  import.meta.env.DEV && pathname === "/dev/kitchen-sink"
+    ? KitchenSink
+    : import.meta.env.DEV && pathname === "/dev/mentor-dock"
+      ? MentorDockShowcase
+      : App;
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isKitchenSink ? <KitchenSink /> : <App />}
+    <RootView />
   </React.StrictMode>,
 );
