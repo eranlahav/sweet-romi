@@ -1,0 +1,24 @@
+/* Romi's Pastry Studio · editorial tablet-first tokens */
+:root {
+  --color-canvas:#FAF6F0; --color-surface:#FFFFFF; --color-paper:#F3EAE0;
+  --color-border:#E6DCD0; --color-ink:#2C1E18; --color-muted:#6B574E;
+  --color-raspberry:#9E3F5B; --color-raspberry-soft:#F7E5E9;
+  --color-sage:#4F7A5B; --color-sage-soft:#E8F0E5;
+  --color-amber:#8B480B; --color-amber-soft:#FFF0D8; --color-amber-border:#D49B56;
+  --color-focus:#79415A;
+  --font-ui:'Noto Sans Hebrew',Arial,sans-serif;
+  --font-editorial:'Noto Serif Hebrew','Times New Roman',serif;
+  --font-number:Arial,sans-serif;
+  --text-caption:14px; --text-body:18px; --text-label:16px;
+  --text-title:34px; --text-display:44px; --text-step:36px; --text-quantity:54px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
+  --space-5:20px; --space-6:24px; --space-8:32px; --space-10:40px;
+  --radius-small:10px; --radius-card:20px; --radius-hero:26px; --radius-round:999px;
+  --shadow-card:0 3px 16px rgba(65,41,26,.045); --shadow-dock:0 4px 22px rgba(65,41,26,.09);
+  --touch-min:56px; --nav-width:180px; --dock-height:86px;
+  --duration-fast:160ms;
+}
+@media(max-width:900px) and (orientation:portrait), (max-width:650px) {
+  :root { --text-display:34px; --text-title:28px; --text-step:30px; --text-quantity:46px; --dock-height:82px; }
+}
+@media(prefers-reduced-motion:reduce){:root{--duration-fast:0ms;}}

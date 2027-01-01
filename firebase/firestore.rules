@@ -1,0 +1,371 @@
+rules_version = '2';
+
+// ============================================================================
+// Sweet Romi — Family Pastry Studio (v4.0)
+// Cloud Firestore Security Rules
+// ============================================================================
+//
+// Assumed Data Model & Access Boundaries:
+//
+// Custom Auth Claims (minted exclusively by server / Admin SDK):
+//   - request.auth.token.householdId     : string (household scope)
+//   - request.auth.token.parentModeUntil : int (epoch ms; short-lived elevation)
+//
+// Top-Level Collections:
+//   - catalogSkills/{skillId}
+//       Global read-only pastry skills catalog. Signed-in users can read;
+//       client writes are denied.
+//   - userMemberships/{uid}
+//       Server-managed mapping from Firebase Auth UID to household membership.
+//       Users can read only their own document; client writes are denied.
+//
+// Household-Scoped Collections (households/{householdId}/...):
+//   - privateSecrets/{docId}
+//       Stores sensitive server-only documents (e.g. parentAuth PIN hash,
+//       consent records). Strictly server-only via Admin SDK.
+//   - idempotencyKeys/{key}
+//       Server-only request deduplication records. Strictly server-only.
+//   - profile/main
+//       Household profile including ParentalSafetyConfig.
+//       Readable by household; writable only in Parent Mode.
+//   - availability/{dayOfWeek}
+//       Weekly baking availability schedule.
+//       Readable by household; writable only in Parent Mode.
+//   - mentor/main
+//       AI pastry mentor persona/configuration for the household.
+//       Readable and writable by household.
+//   - recipes/{recipeId}
+//       Recipe metadata documents. Readable and writable by household.
+//   - recipes/{recipeId}/versions/{versionId}
+//       Versioned recipe snapshots with field `status` in ['draft', 'locked'].
+//       Drafts may be edited or locked; once `status == 'locked'`, the version
+//       is immutable. Deletions are server-only (Admin SDK recursiveDelete).
+//   - weeklyProjects/{projectId} & dailyTasks/{taskId}
+//   - cookingSessions/{sessionId} & timers/{timerId}
+//   - experiments/{id}, tasters/{id}, feedback/{id}, pantryItems/{id},
+//     equipment/{id}, shoppingLists/{listId}, shoppingLists/{listId}/items/{itemId},
+//     skillProgress/{skillId}, media/{mediaId}
+//       Readable, creatable, and updatable by household; deletable only in
+//       Parent Mode.
+//   - conversations/{convId} & messages/{msgId}
+//       Append-only chat history. Readable and creatable by household;
+//       updates denied; deletable only in Parent Mode.
+//
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // Auth & Household Helper Functions
+    // ========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function belongsToHousehold(householdId) {
+      return isSignedIn()
+        && 'householdId' in request.auth.token
+        && request.auth.token.householdId is string
+        && request.auth.token.householdId == householdId;
+    }
+
+    function isParentMode(householdId) {
+      return belongsToHousehold(householdId)
+        && 'parentModeUntil' in request.auth.token
+        && request.auth.token.parentModeUntil is int
+        && request.auth.token.parentModeUntil > request.time.toMillis();
+    }
+
+    // ========================================================================
+    // Data Integrity Helper Functions
+    // ========================================================================
+
+    // If a document denormalizes householdId, ensure it matches the path scope.
+    function matchesHouseholdScope(householdId) {
+      return !('householdId' in request.resource.data)
+        || request.resource.data.householdId == householdId;
+    }
+
+    // Protect createdAt from modification on updates when present.
+    function createdAtUnchanged() {
+      return !('createdAt' in resource.data)
+        || (
+          'createdAt' in request.resource.data
+          && request.resource.data.createdAt == resource.data.createdAt
+        );
+    }
+
+    // Domain validators for versioned recipe snapshots.
+    function isValidRecipeVersionStatus(status) {
+      return status is string && status in ['draft', 'locked'];
+    }
+
+    function isValidRecipeVersionCreate(householdId) {
+      return matchesHouseholdScope(householdId)
+        && 'status' in request.resource.data
+        && isValidRecipeVersionStatus(request.resource.data.status);
+    }
+
+    function isValidRecipeVersionUpdate(householdId) {
+      return matchesHouseholdScope(householdId)
+        && createdAtUnchanged()
+        && resource.data.status == 'draft'
+        && 'status' in request.resource.data
+        && isValidRecipeVersionStatus(request.resource.data.status);
+    }
+
+    // ========================================================================
+    // Top-Level Collections
+    // ========================================================================
+
+    // Global read-only pastry skills catalog
+    match /catalogSkills/{skillId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Server-managed user-to-household membership mapping
+    match /userMemberships/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ========================================================================
+    // Household-Scoped Collections
+    // ========================================================================
+
+    match /households/{householdId} {
+
+      // Strictly server-only (Admin SDK): PIN hash, consent records
+      match /privateSecrets/{docId} {
+        allow read, write: if false;
+      }
+
+      // Strictly server-only (Admin SDK): request idempotency keys
+      match /idempotencyKeys/{key} {
+        allow read, write: if false;
+      }
+
+      // Household profile & ParentalSafetyConfig (parent mode required to write)
+      match /profile/main {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if isParentMode(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if isParentMode(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Weekly availability schedule (parent mode required to write)
+      match /availability/{dayOfWeek} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if isParentMode(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if isParentMode(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // AI pastry mentor configuration
+      match /mentor/main {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if belongsToHousehold(householdId);
+      }
+
+      // Recipes and immutable-once-locked recipe versions
+      match /recipes/{recipeId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if belongsToHousehold(householdId);
+
+        match /versions/{versionId} {
+          allow read: if belongsToHousehold(householdId);
+          allow create: if belongsToHousehold(householdId)
+            && isValidRecipeVersionCreate(householdId);
+          allow update: if belongsToHousehold(householdId)
+            && isValidRecipeVersionUpdate(householdId);
+          // Deletions only via server Admin SDK recursiveDelete in parent mode
+          allow delete: if false;
+        }
+      }
+
+      // Weekly baking projects & daily tasks
+      match /weeklyProjects/{projectId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+
+        match /dailyTasks/{taskId} {
+          allow read: if belongsToHousehold(householdId);
+          allow create: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId);
+          allow update: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId)
+            && createdAtUnchanged();
+          allow delete: if isParentMode(householdId);
+        }
+      }
+
+      // Active cooking sessions & kitchen timers
+      match /cookingSessions/{sessionId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+
+        match /timers/{timerId} {
+          allow read: if belongsToHousehold(householdId);
+          allow create: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId);
+          allow update: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId)
+            && createdAtUnchanged();
+          allow delete: if isParentMode(householdId);
+        }
+      }
+
+      // Pastry experiments
+      match /experiments/{id} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Family tasters
+      match /tasters/{id} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Tasting feedback
+      match /feedback/{id} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Pantry inventory
+      match /pantryItems/{id} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Kitchen equipment
+      match /equipment/{id} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Shopping lists & line items
+      match /shoppingLists/{listId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+
+        match /items/{itemId} {
+          allow read: if belongsToHousehold(householdId);
+          allow create: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId);
+          allow update: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId)
+            && createdAtUnchanged();
+          allow delete: if isParentMode(householdId);
+        }
+      }
+
+      // Household skill progression
+      match /skillProgress/{skillId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Media metadata records
+      match /media/{mediaId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId)
+          && createdAtUnchanged();
+        allow delete: if isParentMode(householdId);
+      }
+
+      // Append-only mentor conversations & messages
+      match /conversations/{convId} {
+        allow read: if belongsToHousehold(householdId);
+        allow create: if belongsToHousehold(householdId)
+          && matchesHouseholdScope(householdId);
+        allow update: if false;
+        allow delete: if isParentMode(householdId);
+
+        match /messages/{msgId} {
+          allow read: if belongsToHousehold(householdId);
+          allow create: if belongsToHousehold(householdId)
+            && matchesHouseholdScope(householdId);
+          allow update: if false;
+          allow delete: if isParentMode(householdId);
+        }
+      }
+    }
+
+    // ========================================================================
+    // Default Deny All
+    // ========================================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
