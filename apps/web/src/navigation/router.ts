@@ -11,7 +11,7 @@ export const VALID_PRODUCTION_SCREENS: readonly ScreenId[] = [
 ];
 
 export function parseScreenFromHash(hash: string, isDev: boolean): ScreenId {
-  const clean = hash.replace(/^#\/?/, "").trim();
+  const clean = hash.replace(/^#\/?/, "").split("?")[0]!.trim();
   if (clean === "spike") {
     return isDev ? "spike" : "today";
   }

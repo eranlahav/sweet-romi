@@ -18,6 +18,8 @@ import {
 import { MentorDock, type MentorDockProps } from "../components/MentorDock";
 import { SegmentProgress } from "../components/SegmentProgress";
 import { TimerRing } from "../components/TimerRing";
+import { AdultGateView } from "../components/AdultGateView";
+import { formatConfirmedTime } from "../safety/cooking-gate";
 import {
   getNextButtonLabel,
   resolveHighlightedTiles,
@@ -46,13 +48,18 @@ export function CookingScreen({
   stepIndex,
   currentStep,
   stepSafety,
+  adultConfirmedAtMs,
   remainingSec,
   timerTotalSec,
   timerRunning,
   timerLabel,
   pinInput,
   pinError,
-  onPinInputChange,
+  pinLockedOut,
+  pinSubmitting,
+  pinShakeKey,
+  onPinDigit,
+  onPinBackspace,
   onParentPinUnlock,
   onToggleTimerPlayPause,
   onAddTimerMinute,
@@ -66,13 +73,18 @@ export function CookingScreen({
   stepIndex: number;
   currentStep: RecipeStep;
   stepSafety: SafetyDecision;
+  adultConfirmedAtMs: number | null;
   remainingSec: number;
   timerTotalSec: number;
   timerRunning: boolean;
   timerLabel: string;
   pinInput: string;
   pinError: string | null;
-  onPinInputChange: (val: string) => void;
+  pinLockedOut: boolean;
+  pinSubmitting: boolean;
+  pinShakeKey: number;
+  onPinDigit: (digit: string) => void;
+  onPinBackspace: () => void;
   onParentPinUnlock: () => void;
   onToggleTimerPlayPause: () => void;
   onAddTimerMinute: () => void;
@@ -130,6 +142,27 @@ export function CookingScreen({
   const displayTotalSec =
     timerTotalSec > 0 ? timerTotalSec : currentStep.timerSeconds ?? 0;
 
+  if (stepSafety.requireAdultGate) {
+    return (
+      <AdultGateView
+        activeVersion={activeVersion}
+        stepIndex={stepIndex}
+        currentStep={currentStep}
+        pinInput={pinInput}
+        pinError={pinError}
+        pinLockedOut={pinLockedOut}
+        pinSubmitting={pinSubmitting}
+        shakeKey={pinShakeKey}
+        onPinDigit={onPinDigit}
+        onPinBackspace={onPinBackspace}
+        onSubmitPin={onParentPinUnlock}
+        onPrevStep={onPrevStep}
+        onExit={onExit}
+        dockProps={dockProps}
+      />
+    );
+  }
+
   return (
     <div className="cooking-screen">
       {/* Top bar (64px) */}
@@ -177,43 +210,24 @@ export function CookingScreen({
               שלב <Num>{stepIndex + 1}</Num>
               {currentStep.kicker ? ` · ${currentStep.kicker}` : ""}
             </Chip>
+
+            {isHazardous && adultConfirmedAtMs !== null && (
+              <Chip
+                variant="amber"
+                icon={
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />
+                    <path d="M9 12l2 2 4-4" />
+                  </svg>
+                }
+              >
+                הורה אישר · <Num>{formatConfirmedTime(adultConfirmedAtMs)}</Num>
+              </Chip>
+            )}
           </div>
 
           <h1 className="cooking-main-card__title">{currentStep.title}</h1>
           <p className="cooking-main-card__instruction">{currentStep.instruction}</p>
-
-          {/* Safety gate preserved intact until Task 7 builds full 03b-adult-gate screen */}
-          {stepSafety.requireAdultGate && (
-            <div className="hazard-gate" role="alert" style={{ position: "relative", zIndex: 2 }}>
-              <h2 style={{ margin: "0 0 8px", color: "var(--color-amber-ink)" }}>
-                עצירה לבטיחות — השלב הזה מחייב הורה!
-              </h2>
-              <p style={{ margin: "0 0 12px" }}>
-                ההדרכה הקולית החופשית נעצרה והושמעה הודעה מאושרת מראש. פעולות כמו טיגון עמוק
-                מבוצעות ע&quot;י ההורה או בנוכחותו הצמודה (קוד PIN לבדו אינו מוכיח נוכחות מתמשכת).
-              </p>
-              <div className="row">
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  className="input"
-                  style={{ maxWidth: 220 }}
-                  placeholder="קוד הורה"
-                  aria-label="קוד הורה"
-                  value={pinInput}
-                  onChange={(e) => onPinInputChange(e.target.value)}
-                />
-                <PillButton size="md" tone="amber" onClick={onParentPinUnlock}>
-                  אישור נוכחות הורה
-                </PillButton>
-              </div>
-              {pinError && (
-                <p style={{ color: "var(--color-amber-ink)", fontWeight: 700, marginTop: 8 }}>
-                  {pinError}
-                </p>
-              )}
-            </div>
-          )}
 
           {tiles.length > 0 && (
             <div className="cooking-tiles">

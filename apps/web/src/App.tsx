@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  evaluateStepSafety,
   scaleRecipeVersion,
   SEED_DONUT_VERSION_V1,
   SEED_SHOPPING_LIST,
@@ -11,6 +10,14 @@ import {
 import { AppShell } from "./components/AppShell";
 import { attemptStartMicCapture, useDockState } from "./components/dock-state";
 import { useAppRouter } from "./navigation/router";
+import {
+  canSendVoiceTurn,
+  evaluateCookingGate,
+  guardStepTransition,
+  sanitizePersistedGateState,
+  teardownVoiceForGate,
+  verifyParentPinWithServer,
+} from "./safety/cooking-gate";
 import {
   detectDeviceCapabilities,
   playPreApprovedParentAlert,
@@ -47,33 +54,60 @@ interface SavedCookState {
   timerTotalSec: number;
   timerPausedRemainingSec: number | null;
   timerLabel: string;
-  adultConfirmed: boolean;
+  adultConfirmedAtMs: number | null;
+  parentModeUntilMs: number | null;
 }
 
 function loadCookState(): SavedCookState {
+  let stepIndex = 0;
+  let timerEndsAtMs: number | null = null;
+  let timerTotalSec = 0;
+  let timerPausedRemainingSec: number | null = null;
+  let timerLabel = "";
+  let adultConfirmedAtMs: number | null = null;
+  let parentModeUntilMs: number | null = null;
+
   try {
     const raw = localStorage.getItem(COOK_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SavedCookState>;
-      return {
-        stepIndex: parsed.stepIndex ?? 0,
-        timerEndsAtMs: parsed.timerEndsAtMs ?? null,
-        timerTotalSec: parsed.timerTotalSec ?? 0,
-        timerPausedRemainingSec: parsed.timerPausedRemainingSec ?? null,
-        timerLabel: parsed.timerLabel ?? "",
-        adultConfirmed: parsed.adultConfirmed ?? false,
-      };
+      stepIndex = parsed.stepIndex ?? 0;
+      timerEndsAtMs = parsed.timerEndsAtMs ?? null;
+      timerTotalSec = parsed.timerTotalSec ?? 0;
+      timerPausedRemainingSec = parsed.timerPausedRemainingSec ?? null;
+      timerLabel = parsed.timerLabel ?? "";
+      adultConfirmedAtMs = parsed.adultConfirmedAtMs ?? null;
+      parentModeUntilMs = parsed.parentModeUntilMs ?? null;
     }
   } catch {
     // ignore storage errors
   }
+
+  // Deep-link step parameter (e.g. #cooking?step=5) passes through the same safety sanitizer
+  const hashMatch = window.location.hash.match(/[?&]step=(\d+)/);
+  if (hashMatch) {
+    const requestedStep = Number(hashMatch[1]) - 1;
+    if (Number.isFinite(requestedStep)) {
+      stepIndex = requestedStep;
+    }
+  }
+
+  const sanitized = sanitizePersistedGateState({
+    stepIndex,
+    adultConfirmedAtMs,
+    parentModeUntilMs,
+    steps: SEED_DONUT_VERSION_V1.steps,
+    safetyConfig: SEED_USER_PROFILE.safetyConfig,
+  });
+
   return {
-    stepIndex: 0,
-    timerEndsAtMs: null,
-    timerTotalSec: 0,
-    timerPausedRemainingSec: null,
-    timerLabel: "",
-    adultConfirmed: false,
+    stepIndex: sanitized.stepIndex,
+    timerEndsAtMs,
+    timerTotalSec,
+    timerPausedRemainingSec,
+    timerLabel,
+    adultConfirmedAtMs: sanitized.adultConfirmedAtMs,
+    parentModeUntilMs: sanitized.parentModeUntilMs,
   };
 }
 
@@ -88,6 +122,9 @@ export function App() {
   const [nowMs, setNowMs] = useState<number>(Date.now());
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
+  const [pinLockedOut, setPinLockedOut] = useState(false);
+  const [pinSubmitting, setPinSubmitting] = useState(false);
+  const [pinShakeKey, setPinShakeKey] = useState(0);
 
   // Audio / Voice state
   const [micActive, setMicActive] = useState(false);
@@ -120,18 +157,15 @@ export function App() {
   );
 
   const currentStep = activeVersion.steps[cookState.stepIndex] ?? activeVersion.steps[0]!;
-  const stepSafety = evaluateStepSafety({
+  const cookingGate = evaluateCookingGate({
     step: currentStep,
     safetyConfig: SEED_USER_PROFILE.safetyConfig,
-    adultConfirmedByParent: cookState.adultConfirmed,
+    adultConfirmedAtMs: cookState.adultConfirmedAtMs,
+    parentModeUntilMs: cookState.parentModeUntilMs,
+    nowMs,
   });
-
-  const isVoicePausedForStep =
-    screen === "cooking" &&
-    (Boolean(stepSafety.requireAdultGate) ||
-      currentStep.adultRequired ||
-      currentStep.hazardType === "deep_fry" ||
-      currentStep.hazardType === "hot_oil");
+  const stepSafety = cookingGate.decision;
+  const isVoicePausedForStep = screen === "cooking" && cookingGate.isVoicePaused;
 
   const dockState = useDockState({
     voicePaused: isVoicePausedForStep,
@@ -166,11 +200,23 @@ export function App() {
 
   useEffect(() => {
     if (isVoicePausedForStep) {
-      if (micRef.current) {
-        micRef.current.stop();
-        micRef.current = null;
-        setMicActive(false);
-      }
+      teardownVoiceForGate({
+        micSession: micRef.current,
+        stopTts: () => {
+          setIsSpeaking(false);
+          if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+          }
+        },
+        closeVoiceWs: () => {
+          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+            wsRef.current.close();
+          }
+        },
+      });
+      micRef.current = null;
+      setMicActive(false);
+
       if (stepSafety.requireAdultGate) {
         playPreApprovedParentAlert(
           "עצירה לבטיחות! השלב הזה דורש הורה. קוראים לאמא או לאבא לפני שמתחילים.",
@@ -254,6 +300,10 @@ export function App() {
   }
 
   function sendVoiceTurn(text: string) {
+    if (screen === "cooking" && !canSendVoiceTurn(cookingGate)) {
+      setWsLog((prev) => ["המיקרופון מושהה לבטיחות — לא נשלח לשרת.", ...prev]);
+      return;
+    }
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       connectVoiceWs();
       setWsLog((prev) => ["פותח חיבור WebSocket — לחצו שוב בעוד רגע.", ...prev]);
@@ -264,25 +314,60 @@ export function App() {
         type: "voice_turn",
         utteranceText: text,
         stepIndex: cookState.stepIndex,
-        adultConfirmed: cookState.adultConfirmed,
+        adultConfirmed: !cookingGate.requireAdultGate && cookState.adultConfirmedAtMs !== null,
       }),
     );
   }
 
   async function handleParentPinUnlock() {
+    if (pinLockedOut || pinSubmitting || pinInput.length < 4) return;
     setPinError(null);
-    const res = await fetch("/api/parent/verify-pin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pinInput }),
-    });
-    const data = (await res.json()) as { ok: boolean; reason?: string };
-    if (!data.ok) {
-      setPinError(data.reason ?? "הקוד לא נכון. נסו שוב.");
+    setPinSubmitting(true);
+    const result = await verifyParentPinWithServer(pinInput);
+    setPinSubmitting(false);
+
+    if (!result.ok) {
+      setPinError(result.reason ?? "הקוד לא נכון. נסו שוב.");
+      setPinLockedOut(result.lockedOut);
+      setPinShakeKey((k) => k + 1);
+      setPinInput("");
       return;
     }
-    setCookState((prev) => ({ ...prev, adultConfirmed: true }));
+
+    const now = Date.now();
+    setCookState((prev) => ({
+      ...prev,
+      adultConfirmedAtMs: now,
+      parentModeUntilMs: result.parentModeUntilMs ?? now + 15 * 60_000,
+    }));
     setPinInput("");
+    setPinLockedOut(false);
+  }
+
+  function handleStepMove(targetIndex: number, source: "next" | "prev") {
+    const result = guardStepTransition({
+      currentIndex: cookState.stepIndex,
+      targetIndex,
+      steps: activeVersion.steps,
+      safetyConfig: SEED_USER_PROFILE.safetyConfig,
+      adultConfirmedAtMs: cookState.adultConfirmedAtMs,
+      parentModeUntilMs: cookState.parentModeUntilMs,
+      nowMs: Date.now(),
+      source,
+    });
+    if (result.blockedByVoiceGate) return;
+    setPinError(null);
+    setPinInput("");
+    setCookState((prev) => ({
+      ...prev,
+      stepIndex: result.nextStepIndex,
+      adultConfirmedAtMs: result.clearExpiredConfirmation ? null : prev.adultConfirmedAtMs,
+      parentModeUntilMs: result.clearExpiredConfirmation ? null : prev.parentModeUntilMs,
+      timerEndsAtMs: null,
+      timerPausedRemainingSec: null,
+      timerTotalSec: 0,
+      timerLabel: "",
+    }));
   }
 
   async function handleParseFeedback() {
@@ -427,36 +512,29 @@ export function App() {
           stepIndex={cookState.stepIndex}
           currentStep={currentStep}
           stepSafety={stepSafety}
+          adultConfirmedAtMs={cookState.adultConfirmedAtMs}
           remainingSec={remainingSec}
           timerTotalSec={cookState.timerTotalSec}
           timerRunning={timerRunning}
           timerLabel={cookState.timerLabel}
           pinInput={pinInput}
           pinError={pinError}
-          onPinInputChange={setPinInput}
+          pinLockedOut={pinLockedOut}
+          pinSubmitting={pinSubmitting}
+          pinShakeKey={pinShakeKey}
+          onPinDigit={(digit) => {
+            setPinError(null);
+            setPinInput((prev) => (prev.length < 8 ? `${prev}${digit}` : prev));
+          }}
+          onPinBackspace={() => {
+            setPinError(null);
+            setPinInput((prev) => prev.slice(0, -1));
+          }}
           onParentPinUnlock={() => void handleParentPinUnlock()}
           onToggleTimerPlayPause={handleToggleTimerPlayPause}
           onAddTimerMinute={handleAddTimerMinute}
-          onPrevStep={() =>
-            setCookState((prev) => ({
-              ...prev,
-              stepIndex: Math.max(0, prev.stepIndex - 1),
-              timerEndsAtMs: null,
-              timerPausedRemainingSec: null,
-              timerTotalSec: 0,
-              timerLabel: "",
-            }))
-          }
-          onNextStep={() =>
-            setCookState((prev) => ({
-              ...prev,
-              stepIndex: Math.min(activeVersion.steps.length - 1, prev.stepIndex + 1),
-              timerEndsAtMs: null,
-              timerPausedRemainingSec: null,
-              timerTotalSec: 0,
-              timerLabel: "",
-            }))
-          }
+          onPrevStep={() => handleStepMove(cookState.stepIndex - 1, "prev")}
+          onNextStep={() => handleStepMove(cookState.stepIndex + 1, "next")}
           onFinishCooking={() => navigate("lab")}
           onExit={goBack}
           dockProps={dockProps}
