@@ -392,10 +392,24 @@ export function App() {
             </div>
 
             <h2 className="kitchen-step-title">{currentStep.title}</h2>
-            {currentStep.highlightedAmount && (
-              <div className="kitchen-amount">
-                <bdi dir="ltr">{currentStep.highlightedAmount}</bdi>
+            {currentStep.highlightedAmounts && currentStep.highlightedAmounts.length > 0 ? (
+              <div className="kitchen-amount" style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>
+                {currentStep.highlightedAmounts.map((ha) => (
+                  <span key={ha.ingredientId}>
+                    <bdi className="num">
+                      {ha.amount}
+                      {ha.unit === "°C" ? "°C" : ` ${ha.unit}`}
+                    </bdi>
+                    {ha.label ? ` ${ha.label}` : ""}
+                  </span>
+                ))}
               </div>
+            ) : (
+              currentStep.highlightedAmount && (
+                <div className="kitchen-amount">
+                  <bdi dir="ltr">{currentStep.highlightedAmount}</bdi>
+                </div>
+              )
             )}
             <p className="kitchen-instruction">{currentStep.instruction}</p>
 

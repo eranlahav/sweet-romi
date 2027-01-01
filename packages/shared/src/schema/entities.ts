@@ -72,12 +72,21 @@ export const IngredientSchema = z.object({
   allergens: z.array(z.string()).default([]),
 });
 
+export const HighlightedAmountSchema = z.object({
+  ingredientId: z.string().min(1),
+  amount: z.number().positive(),
+  unit: z.string().min(1),
+  label: z.string().min(1).optional(),
+});
+
 export const RecipeStepSchema = z.object({
   id: z.string(),
   order: z.number().int().min(1),
+  kicker: z.string().min(1).optional(),
   title: z.string().min(1),
   instruction: z.string().min(1),
-  highlightedAmount: z.string().optional(), // e.g. "120 גרם קמח"
+  highlightedAmount: z.string().optional(), // legacy fallback string
+  highlightedAmounts: z.array(HighlightedAmountSchema).optional(),
   activeMinutes: z.number().int().min(0).default(5),
   passiveMinutes: z.number().int().min(0).default(0),
   timerSeconds: z.number().int().min(0).optional(),
@@ -266,6 +275,7 @@ export type Household = z.infer<typeof HouseholdSchema>;
 export type MentorProfile = z.infer<typeof MentorProfileSchema>;
 export type Availability = z.infer<typeof AvailabilitySchema>;
 export type Ingredient = z.infer<typeof IngredientSchema>;
+export type HighlightedAmount = z.infer<typeof HighlightedAmountSchema>;
 export type RecipeStep = z.infer<typeof RecipeStepSchema>;
 export type Recipe = z.infer<typeof RecipeSchema>;
 export type RecipeVersion = z.infer<typeof RecipeVersionSchema>;
