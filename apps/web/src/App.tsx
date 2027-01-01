@@ -3,8 +3,10 @@ import {
   evaluateStepSafety,
   scaleRecipeVersion,
   SEED_DONUT_VERSION_V1,
+  SEED_SHOPPING_LIST,
   SEED_USER_PROFILE,
   type RecipeVersion,
+  type ShoppingItem,
 } from "@sweet-romi/shared";
 import { AppShell } from "./components/AppShell";
 import { attemptStartMicCapture, useDockState } from "./components/dock-state";
@@ -24,6 +26,20 @@ import { LabScreen } from "./screens/LabScreen";
 import { SpikeScreen } from "./screens/SpikeScreen";
 
 const COOK_STORAGE_KEY = "sweet-romi-cooking-state-v1";
+const SHOPPING_STORAGE_KEY = "sweet-romi-shopping-v1";
+
+function loadShoppingItems(): ShoppingItem[] {
+  try {
+    const raw = localStorage.getItem(SHOPPING_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as ShoppingItem[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return SEED_SHOPPING_LIST.items;
+}
 
 interface SavedCookState {
   stepIndex: number;
@@ -46,6 +62,7 @@ export function App() {
   const { screen, navigate, goBack } = useAppRouter();
   const [versions, setVersions] = useState<RecipeVersion[]>([SEED_DONUT_VERSION_V1]);
   const [activeVersionId, setActiveVersionId] = useState<string>(SEED_DONUT_VERSION_V1.id);
+  const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(loadShoppingItems);
 
   // Cooking Mode persistent state
   const [cookState, setCookState] = useState<SavedCookState>(loadCookState);
@@ -110,6 +127,14 @@ export function App() {
       // ignore
     }
   }, [cookState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify(shoppingItems));
+    } catch {
+      // ignore
+    }
+  }, [shoppingItems]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -276,6 +301,12 @@ export function App() {
     setActiveVersionId(scaled.id);
   }
 
+  function handleToggleShoppingItem(itemId: string) {
+    setShoppingItems((prev) =>
+      prev.map((item) => (item.id === itemId ? { ...item, checked: !item.checked } : item)),
+    );
+  }
+
   const remainingSec = cookState.timerEndsAtMs
     ? Math.max(0, Math.ceil((cookState.timerEndsAtMs - nowMs) / 1000))
     : 0;
@@ -303,7 +334,8 @@ export function App() {
       {screen === "today" && (
         <TodayScreen
           activeVersion={activeVersion}
-          lastMentorReply={lastMentorReply}
+          shoppingItems={shoppingItems}
+          onToggleShoppingItem={handleToggleShoppingItem}
           onStartCooking={() => navigate("cooking")}
           onScale={handleScale}
         />
